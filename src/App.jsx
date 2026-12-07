@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { CONFIG } from "./data.js";
+import Grid from "./components/Grid.jsx";
+import { Intro, Loader } from "./components/Intro.jsx";
+import Curtain from "./components/Curtain.jsx";
+import { About, Project } from "./components/Overlays.jsx";
+
+const EASE = [0.2, 0.8, 0.2, 1];
+const pillMotion = { whileHover: { scale: 1.06 }, whileTap: { scale: 0.96 }, transition: { duration: 0.3, ease: EASE } };
+
+function introSeen() { try { return sessionStorage.getItem("introSeen") === "1"; } catch { return false; } }
+
+function useClock() {
+  const fmt = () => new Date().toLocaleTimeString("en-GB", { hour12: false });
+  const [t, setT] = useState(fmt);
+  useEffect(() => { const id = setInterval(() => setT(fmt()), 1000); return () => clearInterval(id); }, []);
+  return t;
+}
+
+export default function App() {
+  const reduce = useReducedMotion();
+  // phase: loading → typing → done
+  const [phase, setPhase] = useState(() => (introSeen() || reduce ? "done" : "loading"));
+  const [curtain, setCurtain] = useState(null);
+  const [about, setAbout] = useState(false);
+  const [project, setProject] = useState(null); // { idx, from }
+  const [menu, setMenu] = useState(false);
+  const [hint, setHint] = useState(true);
+  const [centerTick, setCenterTick] = useState(0);
+  const busy = useRef(false);
+  const clock = useClock();
+  const overlayOpen = about || !!project;
+
+  useEffect(() => {
+    if (phase === "done") { try { sessionStorage.setItem("introSeen", "1"); } catch { /* private mode */ } }
+  }, [phase]);
+
+  const finishLoading = useCallback(() => setPhase(p => (p === "loading" ? "typing" : p)), []);
+  const finishIntro = useCallback(() => setPhase("done"), []);
+  const hideHint = useCallback(() => setHint(false), []);
+
+  // curtain wipe → swap content underneath → curtain leaves
+  const withCurtain = (text, swap) => {
+    if (busy.current) return;
+    if (reduce) { swap(); return; }
+    busy.current = true;
+    setCurtain(text);
+    setTimeout(() => {
+      swap();
+      setCurtain(null);
+      setTimeout(() => { busy.current = false; }, 800);
+    }, 750 + text.length * 35 + 650);
+  };
+
+  const openAbout = () => withCurtain("about me", () => { setProject(null); setAbout(true); });
+  const openProject = useCallback((idx, from) => { if (!busy.current) { setAbout(false); setProject({ idx, from }); } }, []);
+  const close = useCallback(() => { setAbout(false); setProject(null); }, []);
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === "Escape") { if (menu) setMenu(false); else close(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu, close]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = e => { if (!e.target.closest(".menu, .pill.contact")) setMenu(false); };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [menu]);
+
+  return (
+    <>
+      {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} />}
+      <div className="edge t" /><div className="edge b" /><div className="edge l" /><div className="edge r" />
+
+      <AnimatePresence>
+        {hint && phase === "done" && !overlayOpen && (
+          <motion.div className="hint" style={{ x: "-50%" }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.4 } }} exit={{ opacity: 0 }}>
+            drag or scroll to explore
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* overlays */}
+      <AnimatePresence>{about && <About key="about" />}</AnimatePresence>
+      <AnimatePresence>{project && <Project key="project" open={project} onGo={idx => setProject({ idx, from: null })} />}</AnimatePresence>
+
+      {/* corner pills */}
+      <motion.button className="pill name" type="button" {...pillMotion}
+        onClick={() => { close(); setCenterTick(t => t + 1); }}>{CONFIG.name}</motion.button>
+      <motion.button className="pill contact" type="button" {...pillMotion}
+        aria-expanded={menu} aria-controls="contact-menu" onClick={() => setMenu(m => !m)}>
+        {menu ? "close" : "contact me"}
+      </motion.button>
+      <div className="pill clock" aria-label="local time">{clock}</div>
+      <AnimatePresence>
+        {!overlayOpen && (
+          <motion.button key="about" className="pill about" type="button" {...pillMotion}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={openAbout}>
+            about me
+          </motion.button>
+        )}
+        {overlayOpen && (
+          <motion.button key="close" className="pill close" type="button" style={{ x: "-50%" }}
+            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
+            whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.96 }} onClick={close}>
+            close
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {menu && (
+          <motion.nav id="contact-menu" className="menu" aria-label="Contact links"
+            initial={{ opacity: 0, scale: 0.85, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: -6 }} transition={{ duration: 0.35, ease: EASE }}>
+            {CONFIG.links.map((l, i) => (
+              <motion.a key={l.label} href={l.href}
+                {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}
+                initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.05 + i * 0.04 } }}
+                whileHover="hover">
+                {l.label}<motion.span variants={{ hover: { x: 2, y: -2, color: "#111" } }}>↗</motion.span>
+              </motion.a>
+            ))}
+          </motion.nav>
+        )}
+      </AnimatePresence>
+
+      {/* transitions */}
+      <AnimatePresence>{curtain && <Curtain key={curtain} text={curtain} />}</AnimatePresence>
+      <AnimatePresence>
+        {phase !== "done" && <Intro key="intro" typing={phase === "typing"} onDone={finishIntro} onSkip={finishIntro} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {phase === "loading" && <Loader key="loader" onDone={finishLoading} onSkip={finishIntro} />}
+      </AnimatePresence>
+    </>
+  );
+}
