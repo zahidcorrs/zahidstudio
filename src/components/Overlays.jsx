@@ -103,6 +103,63 @@ function ProjectMedia({ p, from }) {
   );
 }
 
+/* Full case study: intro, story sections, palette, gallery, credits. */
+function CaseStudy({ p, scroller }) {
+  const cs = p.caseStudy;
+  const inView = { initial: { opacity: 0, y: 50 }, whileInView: { opacity: 1, y: 0 },
+    viewport: { root: scroller, once: true, margin: "0px 0px -10% 0px" }, transition: { duration: 0.9, ease: EASE } };
+  return (
+    <>
+      <motion.p className="cs-tagline" variants={rise}>{cs.tagline}</motion.p>
+      <motion.p className="cs-lede" variants={rise}>{p.brief}</motion.p>
+
+      <motion.div className="card" {...inView}>
+        <h3>the case study</h3>
+        {cs.sections.map(s => <Row key={s.h} h={s.h}><p>{s.p}</p></Row>)}
+      </motion.div>
+
+      {cs.palette && (
+        <motion.div className="cs-palette" {...inView}>
+          {cs.palette.map((c, i) => (
+            <motion.div key={c.hex} className="swatch" style={{ background: c.hex }}
+              initial={{ scaleY: 0 }} whileInView={{ scaleY: 1 }}
+              viewport={{ root: scroller, once: true }}
+              transition={{ duration: 0.8, ease: EASE, delay: i * 0.08 }}>
+              <span>{c.name}<br />{c.hex}</span>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
+
+      <div className="cs-gallery">
+        {cs.gallery.map(g => (
+          <motion.figure key={g.src} className={`cs-shot ${g.span || "full"}`} {...inView}>
+            <img src={g.src} alt={g.alt} loading="lazy" decoding="async" />
+          </motion.figure>
+        ))}
+      </div>
+
+      {cs.credits && (
+        <motion.div className="card" {...inView}>
+          <h3>credits</h3>
+          {cs.credits.map(c => (
+            <Row key={c.role} h={c.role}>
+              <p>{c.href ? <a href={c.href} target="_blank" rel="noopener">{c.name} ↗</a> : c.name}</p>
+            </Row>
+          ))}
+        </motion.div>
+      )}
+
+      {cs.link && (
+        <motion.a className="cs-link" href={cs.link.href} target="_blank" rel="noopener" {...inView}
+          whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+          {cs.link.label} <span>↗</span>
+        </motion.a>
+      )}
+    </>
+  );
+}
+
 export function Project({ open, onGo }) {
   const { idx, from } = open;
   const p = PROJECTS[idx], n = PROJECTS.length;
@@ -121,11 +178,13 @@ export function Project({ open, onGo }) {
             <span>{p.client}</span><span>{p.year}</span><span>{p.role}</span>
           </motion.div>
           <ProjectMedia p={p} from={from} />
-          <motion.div className="card" variants={rise}>
-            <h3>the project</h3>
-            <Row h="the brief"><p>{p.brief}</p></Row>
-            <Row h="what i did"><p>{p.did}</p></Row>
-          </motion.div>
+          {p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : (
+            <motion.div className="card" variants={rise}>
+              <h3>the project</h3>
+              <Row h="the brief"><p>{p.brief}</p></Row>
+              <Row h="what i did"><p>{p.did}</p></Row>
+            </motion.div>
+          )}
           <motion.div className="p-nav" variants={rise}>
             <motion.button type="button" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
               onClick={() => onGo((idx - 1 + n) % n)}>← previous</motion.button>

@@ -4,6 +4,7 @@ import { CONFIG } from "./data.js";
 import Grid from "./components/Grid.jsx";
 import { Intro, Loader } from "./components/Intro.jsx";
 import Curtain from "./components/Curtain.jsx";
+import Logo from "./components/Logo.jsx";
 import { About, Project } from "./components/Overlays.jsx";
 
 const EASE = [0.2, 0.8, 0.2, 1];
@@ -89,8 +90,13 @@ export default function App() {
       <AnimatePresence>{project && <Project key="project" open={project} onGo={idx => setProject({ idx, from: null })} />}</AnimatePresence>
 
       {/* corner pills */}
-      <motion.button className="pill name" type="button" {...pillMotion}
-        onClick={() => { close(); setCenterTick(t => t + 1); }}>{CONFIG.name}</motion.button>
+      <motion.button className="pill name" type="button" aria-label={`${CONFIG.name} — back to start`}
+        whileHover="hover" whileTap={{ scale: 0.96 }} variants={{ hover: { scale: 1.06 } }}
+        transition={{ duration: 0.3, ease: EASE }}
+        onClick={() => { close(); setCenterTick(t => t + 1); }}>
+        <Logo size={18} title="" />
+        <span>{CONFIG.name}</span>
+      </motion.button>
       <motion.button className="pill contact" type="button" {...pillMotion}
         aria-expanded={menu} aria-controls="contact-menu" onClick={() => setMenu(m => !m)}>
         {menu ? "close" : "contact me"}

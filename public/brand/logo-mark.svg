@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <title>zahid — logo mark</title>
+  <!-- the "Z" is an ease-in-out curve between two keyframes -->
+  <path d="M12 16 H50 C42 16 22 48 14 48 H52" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="45" y="11" width="10" height="10" rx="1.6" transform="rotate(45 50 16)" fill="#ff5b2e"/>
+  <rect x="9" y="43" width="10" height="10" rx="1.6" transform="rotate(45 14 48)" fill="#ff5b2e"/>
+</svg>

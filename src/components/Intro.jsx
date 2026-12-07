@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion } from "framer-motion";
 import { CONFIG } from "../data.js";
+import Logo from "./Logo.jsx";
 
 const EASE_IO = [0.77, 0, 0.18, 1];
 const EASE = [0.2, 0.8, 0.2, 1];
@@ -20,7 +21,10 @@ export function Loader({ onDone, onSkip }) {
   return (
     <motion.div className="loader" aria-hidden="true" onClick={onSkip}
       exit={{ y: "-100%" }} transition={{ duration: 1.05, ease: EASE_IO }}>
-      <div className="who">{CONFIG.name} — {CONFIG.title}</div>
+      <div className="who">
+        <Logo size={56} color="#f3f3f3" draw delay={0.15} />
+        <span>{CONFIG.name} — {CONFIG.title}</span>
+      </div>
       <div className="count">{n}</div>
     </motion.div>
   );

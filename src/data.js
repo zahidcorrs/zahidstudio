@@ -25,10 +25,43 @@ export const CONFIG = {
 /* motif + colors only drive the animated placeholder used when no media is set.
    motifs: orbit · bars · type · blob · grid · sun · frame                       */
 export const PROJECTS = [
-  { title: "Brand launch film", client: "Client name", year: "2025", role: "Motion direction · animation",
-    motif: "sun", word: "LAUNCH", colors: ["#ff5b2e", "#ffd23f", "#111111"],
-    brief: "A global launch needed one film that could explain a new product in under a minute, in any language.",
-    did: "Led the creative from script to final render: storyboards, style frames, animation and edit. Built a modular cut-down system for social." },
+  /* ── Zavre: full case study ─────────────────────────────────────────────
+     Branding & packaging are Yuliia Hrabynska's work (credited below).
+     EDIT "role" and the "my part" section so they describe exactly what you made. */
+  { title: "Zavre Skincare", client: "Zavre", year: "2026", role: "Motion design",
+    image: "assets/zavre/foam-hero.webp",
+    motif: "type", word: "ZAVRE", colors: ["#1f5c17", "#f6b9df", "#c8ecf2"],
+    brief: "Zavre is a skincare brand that makes everyday care feel simple, enjoyable and personal, made for people finding their own rhythm rather than chasing a perfect routine.",
+    did: "I worked on the motion side of the project, bringing the identity's stripes, starbursts and vertical wordmark into movement.",
+    caseStudy: {
+      tagline: "Everyday care with a little extra attitude.",
+      sections: [
+        { h: "the brand", p: "Zavre brings cleansing, hydration and nourishment for face and body into one collection that fits everyday life. From a refreshing morning cleanse to a quiet evening ritual, every product has a place in a routine you make your own. The tone is relaxed and confident: some days call for the full routine, others just the essentials." },
+        { h: "the identity", p: "A bold, rounded wordmark set vertically so the name runs the full height of every pack. Deep green stripes give the range a confident, almost retro shelf presence, lifted by candy pink, a soft ice blue and a buttery cream. Starburst icons and short benefit lines (cleanses · refreshes · softens) keep each pack friendly and easy to read." },
+        { h: "the range", p: "A Rice Extract & Lotus Cleansing Foam and an Oat & Cupuaçu Daily Body Lotion, plus a striped mailer box that greets you with “Just Open” and the line “Your daily dose of care with a little extra attitude.” The system carries through to merch like the pink-on-green cap." },
+        { h: "my part", p: "I worked on the motion for Zavre, translating the identity into movement: the stripes, the starbursts and the vertical wordmark, so the brand feels as playful moving as it does on the shelf." },
+      ],
+      palette: [
+        { name: "zavre green", hex: "#1f5c17" },
+        { name: "stripe green", hex: "#2f8a22" },
+        { name: "candy pink", hex: "#f6b9df" },
+        { name: "ice blue", hex: "#c8ecf2" },
+        { name: "butter cream", hex: "#f1ebc6" },
+      ],
+      gallery: [
+        { src: "assets/zavre/mailer-and-model.webp", alt: "Striped Zavre mailer boxes beside a model holding the Cleansing Foam", span: "full" },
+        { src: "assets/zavre/lotion-lineup.webp", alt: "Four Zavre Daily Body Lotion tubes in a row", span: "full" },
+        { src: "assets/zavre/foam-sink.webp", alt: "Zavre Cleansing Foam on a pale blue sink", span: "half" },
+        { src: "assets/zavre/foam-shoulder.webp", alt: "Zavre Cleansing Foam balanced on a shoulder", span: "half" },
+        { src: "assets/zavre/foam-and-cap.webp", alt: "Cleansing Foam held up to the light, and a green Zavre cap", span: "full" },
+        { src: "assets/zavre/range-in-hand.webp", alt: "Lotion and foam held together, and lotion being squeezed", span: "full" },
+      ],
+      credits: [
+        { role: "Branding & packaging design", name: "Yuliia Hrabynska", href: "https://www.behance.net/60d5d0ce" },
+        { role: "Motion design", name: "Zahid" },
+      ],
+      link: { label: "see the full project on Behance", href: "https://www.behance.net/gallery/258480899/Zavre-Skincare-Branding-Packaging-Design" },
+    } },
   { title: "Product explainer", client: "Client name", year: "2025", role: "Animation · storytelling",
     motif: "frame", colors: ["#2c5bff", "#ffffff", "#a8f0ff"],
     brief: "A complex technical product that people struggled to understand from a spec sheet.",
