@@ -39,6 +39,16 @@ a { color: inherit; }
   pointer-events: none; white-space: nowrap;
 }
 
+/* thumbnail slideshow + sticker */
+.slides { position: absolute; inset: 0; overflow: hidden; background: #f4f4f2; }
+.slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; will-change: transform, clip-path; }
+.slides-band { position: absolute; left: 0; right: 0; top: 100%; height: 16%; pointer-events: none; will-change: transform; }
+.badge { position: absolute; top: -10px; right: -10px; width: 64px; height: 64px; display: grid; place-items: center; pointer-events: none; z-index: 2;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.15)); }
+.badge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.badge span { position: relative; font-weight: 800; font-size: 15px; letter-spacing: -.01em; }
+@media (max-width: 560px) { .badge { width: 48px; height: 48px; top: -6px; right: -6px; } .badge span { font-size: 12px; } }
+
 /* blurred, faded edges */
 .edge { position: fixed; pointer-events: none; z-index: 10; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
 .edge.t { top: 0; left: 0; right: 0; height: 110px; background: linear-gradient(#fff 0%, rgba(255,255,255,.55) 35%, transparent);

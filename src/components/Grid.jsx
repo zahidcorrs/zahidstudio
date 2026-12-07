@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "framer-motion";
 import { PROJECTS } from "../data.js";
-import Media from "./Media.jsx";
+import Media, { Badge } from "./Media.jsx";
 
 const EASE = [0.2, 0.8, 0.2, 1];
 const SMOOTH = [0.16, 1, 0.3, 1];
@@ -56,9 +56,10 @@ function Tile({ c, r, d, y, intro, onOpen, panned }) {
       >
         <div className="tile-media">
           <motion.div className="tile-inner" variants={{ hover: { scale: 1.045 } }} transition={{ duration: 0.6, ease: EASE }}>
-            <Media p={p} />
+            <Media p={p} tile />
           </motion.div>
         </div>
+        {p.thumb && p.thumb.badge && <Badge badge={p.thumb.badge} />}
         <motion.span className="label" initial={{ opacity: 0, y: 8 }}
           variants={{ hover: { opacity: 1, y: 0 } }} transition={{ duration: 0.35, ease: EASE }}>
           {p.title}

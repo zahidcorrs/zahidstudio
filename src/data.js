@@ -30,6 +30,13 @@ export const PROJECTS = [
      EDIT "role" and the "my part" section so they describe exactly what you made. */
   { title: "Zavre Skincare", client: "Zavre", year: "2026", role: "Motion design",
     image: "assets/zavre/foam-hero.webp",
+    // thumbnail motion: cycles these with a striped wipe; badge = spinning starburst sticker
+    thumb: {
+      slides: ["assets/zavre/foam-hero.webp", "assets/zavre/lotion-lineup.webp", "assets/zavre/foam-sink.webp", "assets/zavre/foam-shoulder.webp"],
+      interval: 3200,
+      stripes: ["#1f5c17", "#2f8a22"],
+      badge: { text: "new", color: "#f6b9df", ink: "#1f5c17" },
+    },
     motif: "type", word: "ZAVRE", colors: ["#1f5c17", "#f6b9df", "#c8ecf2"],
     brief: "Zavre is a skincare brand that makes everyday care feel simple, enjoyable and personal, made for people finding their own rhythm rather than chasing a perfect routine.",
     did: "I worked on the motion side of the project, bringing the identity's stripes, starbursts and vertical wordmark into movement.",
