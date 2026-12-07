@@ -73,13 +73,13 @@ export default function App() {
   return (
     <>
       {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} />}
-      <div className="edge t" /><div className="edge b" /><div className="edge l" /><div className="edge r" />
+      <div className="edge t" /><div className="edge b" />
 
       <AnimatePresence>
         {hint && phase === "done" && !overlayOpen && (
           <motion.div className="hint" style={{ x: "-50%" }}
             initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.4 } }} exit={{ opacity: 0 }}>
-            drag or scroll to explore
+            scroll to explore
           </motion.div>
         )}
       </AnimatePresence>

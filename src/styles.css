@@ -23,8 +23,9 @@ a { color: inherit; }
 /* ───────── infinite grid ───────── */
 .stage { position: fixed; inset: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
 .stage.dragging { cursor: grabbing; }
-.plane { position: absolute; left: 0; top: 0; will-change: transform; }
-.tile { position: absolute; border-radius: var(--radius); outline: none; -webkit-tap-highlight-color: transparent; }
+.plane { position: absolute; inset: 0; perspective-origin: 50% 50%; }
+.tile-pos { position: absolute; top: 0; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.tile { position: absolute; inset: 0; border-radius: var(--radius); outline: none; -webkit-tap-highlight-color: transparent; }
 .tile:focus-visible { box-shadow: 0 0 0 3px var(--ink); }
 .tile-media { position: absolute; inset: 0; border-radius: var(--radius); overflow: hidden; background: #eee; }
 .tile-inner { position: absolute; inset: 0; }
