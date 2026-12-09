@@ -1,0 +1,74 @@
+/* zahidstudio art: colours, canal houses and the run-cycle rig,
+   ported from the animation on sites.google.com/view/zahidstudio. */
+
+export const Z = {
+  night: "#16161F",
+  cream: "#F4F1EA",
+  pink: "#FF6F91",
+  pinkDark: "#B94D69",
+  sun: "#F6BE78",
+};
+
+/* 600-unit wide row of canal houses, ground at y = 300 */
+export const HOUSES =
+  "M10 300V150q30-40 60 0v150M90 300V130h20v-20h30v20h20v170M180 300V140l30-30 30 30v160M260 300V120h60l10 20v160M350 300V150q25-35 50 0v150M420 300V130h20v-20h30v20h20v170M510 300V140l30-30 30 30v160";
+
+/* ── run cycle: 8 keys per cycle, [thigh angle, knee bend] in degrees ── */
+const LEG = [[-35, 10], [-15, 42], [8, 25], [38, 12], [30, 78], [5, 118], [-40, 108], [-55, 58]];
+const BOB = [0, 7, 1, -8, 0, 7, 1, -8];
+const K = 8;
+const lerp = (a, b, k) => a + (b - a) * k;
+const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+function S(arr, ph, j) {
+  const f = ph * K, i = Math.floor(f), t = f - i;
+  const g = k => { const v = arr[((k % K) + K) % K]; return j == null ? v : v[j]; };
+  return cr(g(i - 1), g(i), g(i + 1), g(i + 2), t);
+}
+const v = (a, l) => { a *= Math.PI / 180; return [-Math.sin(a) * l, Math.cos(a) * l]; };
+/* a limb as one smooth quadratic curve through the knee/elbow */
+function limb(x, y, a1, l1, a2, l2) {
+  const k = v(a1, l1), e = v(a1 + a2, l2);
+  const kx = x + k[0], ky = y + k[1], ex = kx + e[0], ey = ky + e[1];
+  return { d: `M${x} ${y}Q${1.5 * kx - (x + ex) / 4} ${1.5 * ky - (y + ey) / 4} ${ex} ${ey}`, ex, ey };
+}
+
+/* run = 0 → standing, 1 → full run */
+export function pose(ph, run = 1) {
+  ph = ((ph % 1) + 1) % 1;
+  const pb = (ph + 0.5) % 1;
+  const A0 = lerp(4, S(LEG, ph, 0), run), A1 = lerp(6, S(LEG, ph, 1), run);
+  const B0 = lerp(-4, S(LEG, pb, 0), run), B1 = lerp(6, S(LEG, pb, 1), run);
+  const y = lerp(209, 212 + S(BOB, ph), run);
+  const lean = lerp(-4, -14, run), elbow = lerp(-20, -82, run);
+  const n = v(lean, 62); n[1] = -n[1];
+  const nx = n[0], ny = y + n[1], sx = nx * 0.85, sy = y + n[1] * 0.85;
+  const c = v(lean, 94); c[1] = -c[1];
+  return {
+    legA: limb(0, y, A0, 46, A1, 46), legB: limb(0, y, B0, 46, B1, 46),
+    armA: limb(sx, sy, -A0 * 1.1, 32, elbow, 30), armB: limb(sx, sy, -B0 * 1.1, 32, elbow, 30),
+    torso: `M0 ${y}Q${nx * 0.4 - 6} ${y + n[1] * 0.5} ${nx} ${ny}`,
+    hx: c[0], hy: y + c[1],
+  };
+}
+
+/* SVG markup for one figure. mode 0 = runner, 1 = soft onion skin, 2 = outlined onion skin.
+   ink = colour of the onion skins, bg = page colour (used to cut outlines). */
+export function figure(p, mode, ink, bg) {
+  let h = "";
+  const P = (d, c, w, o) => { h += `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"${o ? ` stroke-opacity="${o}"` : ""}/>`; };
+  if (mode === 0) {
+    P(p.armB.d, Z.pinkDark, 18); P(p.legB.d, Z.pinkDark, 21); P(p.torso, Z.pink, 34);
+    h += `<circle cx="${p.hx}" cy="${p.hy}" r="22" fill="${Z.pink}"/>`;
+    P(p.legA.d, bg, 29); P(p.legA.d, Z.pink, 21); P(p.armA.d, bg, 26); P(p.armA.d, Z.pink, 18);
+  } else {
+    [p.armB.d, p.legB.d, p.torso, p.legA.d, p.armA.d].forEach((d, i) => {
+      const w = i === 2 ? 34 : i % 2 ? 21 : 18;
+      if (mode === 1) P(d, ink, w, 0.14);
+      else { P(d, ink, w + 3, 0.3); P(d, bg, w - 3); }
+    });
+    h += mode === 1
+      ? `<circle cx="${p.hx}" cy="${p.hy}" r="22" fill="${ink}" fill-opacity=".14"/>`
+      : `<circle cx="${p.hx}" cy="${p.hy}" r="21" fill="${bg}" stroke="${ink}" stroke-opacity=".3" stroke-width="3"/>`;
+  }
+  return h;
+}
