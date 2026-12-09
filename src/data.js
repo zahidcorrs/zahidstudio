@@ -13,12 +13,12 @@ export const CONFIG = {
   name: "zahid", // shown top-left
   title: "motion & interaction designer",
   links: [ // the "contact me" menu
-    { label: "email", href: "mailto:hello@yourdomain.com" },
-    { label: "resume", href: "#" },
-    { label: "linkedin", href: "https://www.linkedin.com/" },
-    { label: "behance", href: "https://www.behance.net/" },
-    { label: "vimeo", href: "https://vimeo.com/" },
-    { label: "instagram", href: "https://www.instagram.com/" },
+    { label: "email", href: "mailto:zahidcorrs@gmail.com" },
+    { label: "linkedin", href: "https://www.linkedin.com/in/zahid-corrs" },
+    { label: "showreel on vimeo", href: "https://vimeo.com/724457057" },
+    { label: "instagram", href: "https://www.instagram.com/zahidcorrs9" },
+    { label: "mdd profile", href: "https://www.masterdigitaldesign.com/alumni/md-zahidul-hossain" },
+    // add your CV as public/assets/cv.pdf, then: { label: "resume", href: "assets/cv.pdf" },
   ],
 };
 
