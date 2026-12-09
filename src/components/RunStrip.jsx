@@ -1,16 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { HOUSES, Z, figure, pose } from "../theme.js";
+import { Z, figure, pose } from "../theme.js";
+import { LAYERS, SAILS, layout } from "../city.js";
 
 /* The zahidstudio run cycle across the bottom of the screen, tied to scrolling.
    Scroll down → runs forward, scroll up → turns and runs back, stop → stands.
-   The sun rises slowly from behind the houses when the page opens.
+   The sun peeks over the houses on load, then rises slowly as the character runs.
    Art and rig ported from sites.google.com/view/zahidstudio.            */
 
 const INK = Z.night, BG = "#ffffff";
 const SCALE = 0.62;          // runner size in the scene (same as the original)
 const CYCLE = 0.64;          // seconds per run cycle
-const HOUSE_SIZE = 0.42;     // houses at 42% of the original size, outline only
+const SUN_CYCLE = 120;       // seconds of running for the sun to rise fully and set again
+
+/* Amsterdam city in three depth layers (far → near), outline only. Edit them in src/city.js. */
+const CITY = LAYERS.map(l => ({ ...l, ...layout(l) }));
+
+function CityLayer({ layer, index, vw }) {
+  const { k, opacity, items, period } = layer;
+  const copies = Math.ceil(vw / (period * 0.85 * k)) + 2;
+  return (
+    <g transform={`translate(0 300) scale(${0.85 * k} ${k}) translate(0 -300)`} strokeOpacity={opacity}>
+      <g data-k={`city${index}`}>
+        {Array.from({ length: copies }, (_, c) => (
+          <g key={c} transform={`translate(${c * period} 0)`}>
+            {items.map((it, i) => (
+              <g key={i} transform={`translate(${it.x - it.s.x0} 0)`}>
+                <path d={it.s.d} vectorEffect="non-scaling-stroke" />
+                {it.s.sails && (
+                  <g transform={`translate(${it.s.sails[0]} ${it.s.sails[1]})`}>
+                    <g>
+                      <path d={SAILS} vectorEffect="non-scaling-stroke" />
+                      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur={`${9 + index * 3}s`} repeatCount="indefinite" />
+                    </g>
+                  </g>
+                )}
+              </g>
+            ))}
+          </g>
+        ))}
+      </g>
+    </g>
+  );
+}
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 
 function measure() {
@@ -35,12 +67,12 @@ export default function RunStrip({ scroll, hidden }) {
 
   const tlLen = d.vw - 2 * d.m;
   const ticks = Math.floor(tlLen / 20);
-  const copies = Math.ceil(d.vw / (600 * 0.85 * HOUSE_SIZE)) + 2;
 
   useEffect(() => {
     const svg = ref.current;
     const $ = k => svg.querySelector(`[data-k="${k}"]`);
-    const sun = $("sun"), st = $("st"), city = $("city"), actor = $("actor"), rip = $("rip").children;
+    const cities = CITY.map((_, i) => $(`city${i}`));
+    const sun = $("sun"), st = $("st"), actor = $("actor"), rip = $("rip").children;
     const g1 = $("g1"), g2 = $("g2"), arc = $("arc"), run = $("run"), fr = $("fr"), ph = $("ph");
     const keys = [...svg.querySelectorAll("[data-key]")];
     const t0 = performance.now();
@@ -67,7 +99,8 @@ export default function RunStrip({ scroll, hidden }) {
       let dy = last - cur; last = cur;
       if (Math.abs(dy) > 600) dy = 0; // a jump, not a scroll
       // ← / → run the character on its own, without moving the grid
-      if (held.length && !hiddenRef.current) dy = held[held.length - 1] * 5;
+      // same top speed as ↑ / ↓ scrolling
+      if (held.length && !hiddenRef.current) dy = held[held.length - 1] * 14;
       const speed = Math.min(Math.abs(dy), 14);
       if (speed > 0.25) dir = dy > 0 ? 1 : -1;
       const target = reduce ? 0 : Math.min(1, speed / 4);
@@ -77,15 +110,21 @@ export default function RunStrip({ scroll, hidden }) {
       const ds = reduce ? 0 : Math.min(speed / 260, 0.035);
       if (ds) { s += ds; cityX += dir * 100 * ds; dirty = true; }
 
-      // sun: rises from behind the houses, stripes always drift down
-      const rise = reduce ? 1 : easeOut(Math.min(1, Math.max(0, (rt - 0.4) / 7)));
+      // sun: peeks over the houses when the page opens, then keeps rising slowly
+      // while the character runs; at the top it slowly sets again, like a day.
+      const dawn = easeOut(Math.min(1, Math.max(0, (rt - 0.4) / 3)));
+      const day = (1 - Math.cos((2 * Math.PI * s) / SUN_CYCLE)) / 2;
+      const rise = reduce ? 1 : 0.22 * dawn + 0.78 * day;
       sun.setAttribute("transform", `translate(${d.sx} ${430 - 262 * rise - 200})`);
       st.setAttribute("transform", `translate(0 ${reduce ? 0 : (rt * 24) % 28})`);
 
       if (dirty) {
         dirty = false;
         const phase = (s / CYCLE) % 1;
-        city.setAttribute("transform", `translate(${-(((cityX % 600) + 600) % 600)} 0)`);
+        CITY.forEach((l, i) => {
+          const x = (cityX * l.speed) / l.k, P = l.period;
+          cities[i].setAttribute("transform", `translate(${-(((x % P) + P) % P)} 0)`);
+        });
         actor.setAttribute("transform", `translate(${d.rx} 0) scale(${dir} 1) translate(${-d.rx} 0)`);
 
         const place = (g, p, dx) => {
@@ -146,7 +185,15 @@ export default function RunStrip({ scroll, hidden }) {
         <clipPath id="rs-sc"><circle cx="0" cy="200" r="120" /></clipPath>
         <clipPath id="rs-hz"><rect x="0" y="0" width={d.vw} height="299" /></clipPath>
         <clipPath id="rs-sr"><rect x="-130" y="206" width="260" height="130" /></clipPath>
-        <path id="rs-hs" d={HOUSES} fill="none" stroke={INK} strokeOpacity=".22" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
+        <linearGradient id="rs-fg" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset=".28" stopColor="#fff" stopOpacity="1" />
+          <stop offset=".72" stopColor="#fff" stopOpacity="1" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <mask id="rs-fade" maskUnits="userSpaceOnUse" x="0" y="0" width={d.vw} height="420">
+          <rect x="0" y="0" width={d.vw} height="420" fill="url(#rs-fg)" />
+        </mask>
       </defs>
       <g clipPath="url(#rs-hz)">
         <g data-k="sun">
@@ -158,8 +205,8 @@ export default function RunStrip({ scroll, hidden }) {
           </g></g>
         </g>
       </g>
-      <g transform={`translate(0 300) scale(${0.85 * HOUSE_SIZE} ${HOUSE_SIZE}) translate(0 -300)`}>
-        <g data-k="city">{Array.from({ length: copies }, (_, i) => <use key={i} href="#rs-hs" x={-40 + i * 600} />)}</g>
+      <g mask="url(#rs-fade)" fill="none" stroke={INK} strokeWidth="1.4">
+        {CITY.map((l, i) => <CityLayer key={i} layer={l} index={i} vw={d.vw} />)}
       </g>
       <line x1="0" y1="300" x2={d.vw} y2="300" stroke={INK} strokeOpacity=".3" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
 

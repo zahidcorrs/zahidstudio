@@ -57,6 +57,9 @@ export function figure(p, mode, ink, bg) {
   let h = "";
   const P = (d, c, w, o) => { h += `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"${o ? ` stroke-opacity="${o}"` : ""}/>`; };
   if (mode === 0) {
+    // white outline around the whole figure, so it reads over anything behind it
+    [[p.armB.d, 18], [p.legB.d, 21], [p.torso, 34], [p.legA.d, 21], [p.armA.d, 18]].forEach(([d, w]) => P(d, bg, w + 12));
+    h += `<circle cx="${p.hx}" cy="${p.hy}" r="28" fill="${bg}"/>`;
     P(p.armB.d, Z.pinkDark, 18); P(p.legB.d, Z.pinkDark, 21); P(p.torso, Z.pink, 34);
     h += `<circle cx="${p.hx}" cy="${p.hy}" r="22" fill="${Z.pink}"/>`;
     P(p.legA.d, bg, 29); P(p.legA.d, Z.pink, 21); P(p.armA.d, bg, 26); P(p.armA.d, Z.pink, 18);

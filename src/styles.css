@@ -273,7 +273,7 @@ a { color: inherit; }
 
 /* ───────── run cycle strip (zahidstudio art) ───────── */
 .runstrip { position: fixed; z-index: 11; pointer-events: none; left: 0; bottom: var(--safe-b); width: 100%; display: block;
-  background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.92) 30%, #fff 60%); transition: opacity .5s ease; }
+  background: linear-gradient(rgba(255,255,255,0) 0%, rgba(255,255,255,0) 52%, rgba(255,255,255,.7) 76%, #fff 100%); transition: opacity .5s ease; }
 .runstrip.off { opacity: 0; }
 .zx { animation: zx 1.2s infinite; }
 @keyframes zx { 0%, 30% { opacity: 1; } 31%, 100% { opacity: .25; } }
