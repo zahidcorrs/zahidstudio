@@ -23,8 +23,72 @@ export const CONFIG = {
 };
 
 /* motif + colors only drive the animated placeholder used when no media is set.
-   motifs: orbit · bars · type · blob · grid · sun · frame                       */
+   motifs: orbit · bars · type · blob · grid · sun · frame · title
+   ("title" = big title as the thumbnail: word, kicker, optional play button)
+
+   The first row of the grid is the first 4 projects: showreel, NW32,
+   personal project, Zavre — the order a recruiter should see them in.  */
 export const PROJECTS = [
+  /* ── Showreel ───────────────────────────────────────────────────────────
+     Add your reel:  video: "assets/showreel/showreel.mp4"  (H.264 MP4, 1080p).
+     chapters: t = start time in seconds. Change labels/times to match your cut.
+     duration is only used until a real video is added (then it's read from the file). */
+  { title: "Showreel", client: "Animation · motion graphics · edit", year: "2026", role: "Showreel",
+    motif: "title", word: "SHOWREEL", kicker: "showreel 2026", play: true, colors: ["#0b0b0b", "#f3f3f3", "#ff5b2e"],
+    reel: {
+      video: "",
+      duration: 90,
+      chapters: [
+        { t: 0, label: "character animation" },
+        { t: 18, label: "motion graphics" },
+        { t: 36, label: "kinetic type" },
+        { t: 54, label: "video editing" },
+        { t: 72, label: "interaction" },
+      ],
+    } },
+
+  /* ── NW32 (master's project, Dutch Design Week) ─────────────────────────
+     Replace each section's text with your own. Add images to the gallery as
+     { src: "assets/nw32/photo.webp", alt: "…", span: "full" | "half" }.     */
+  { title: "NW32", client: "Master's project", year: "", role: "Interaction design · motion",
+    motif: "title", word: "NW32", kicker: "dutch design week", colors: ["#ff5b2e", "#111111", "#ffffff"],
+    thumb: { badge: { text: "DDW", color: "#111111", ink: "#ffffff" } },
+    brief: "NW32 is a master's project in interaction design that was exhibited at Dutch Design Week in Eindhoven.",
+    did: "",
+    caseStudy: {
+      tagline: "From research question to a piece people could walk into.",
+      sections: [
+        { h: "the context", p: "What question or problem NW32 set out to explore, and for whom." },
+        { h: "research", p: "What you looked at, who you talked to, and the insight that shaped the concept." },
+        { h: "concept & prototypes", p: "Early sketches, the directions you dropped and why, and how the prototype evolved." },
+        { h: "the experience", p: "How people interacted with NW32 at Dutch Design Week: what they saw, did and felt." },
+        { h: "my part", p: "What you were responsible for in the team: interaction, motion, visuals, build." },
+        { h: "reflection", p: "What visitors' reactions taught you, and what you would do next." },
+      ],
+      gallery: [],
+      credits: [
+        { role: "Interaction & motion design", name: "Zahid" },
+      ],
+    } },
+
+  /* ── Personal project: animation × interaction ─────────────────────────
+     Rename the title / word once it has a name.                            */
+  { title: "Animation × interaction", client: "Personal project", year: "", role: "Animation · interaction design",
+    motif: "title", word: "PERSONAL", kicker: "animation × interaction", colors: ["#14112b", "#ffcf86", "#ff7ab6"],
+    brief: "A personal project exploring what happens when animation responds to the person watching it.",
+    did: "",
+    caseStudy: {
+      tagline: "Animation that reacts to you.",
+      sections: [
+        { h: "the idea", p: "The question behind the project and why it matters to you as an animator." },
+        { h: "how it works", p: "The animation states and what triggers each one: a simple state diagram works well here." },
+        { h: "making it", p: "Tools, process and the animation craft: keyframes, timing, loops." },
+        { h: "what i learned", p: "What surprised you, and where you'd take it next." },
+      ],
+      gallery: [],
+    } },
+
+
   /* ── Zavre: full case study ─────────────────────────────────────────────
      Branding & packaging are Yuliia Hrabynska's work (credited below).
      EDIT "role" and the "my part" section so they describe exactly what you made. */
@@ -105,10 +169,6 @@ export const PROJECTS = [
     motif: "sun", word: "LIVE", colors: ["#111111", "#3ecf8e", "#ffffff"],
     brief: "Large-format screen content for a live event.",
     did: "Designed looping stage visuals and transitions, built to run reliably for hours." },
-  { title: "Interactive installation", client: "Master's project", year: "2023", role: "Creative technology · research",
-    motif: "grid", colors: ["#f1f1f1", "#111111", "#ff4d6d"],
-    brief: "Interaction design research into how people respond to motion in physical space.",
-    did: "Researched, prototyped and built an installation where movement drives the animation, then tested it with real visitors." },
   { title: "Documentary edit", client: "Client name", year: "2022", role: "Video editing · motion graphics",
     motif: "type", word: "STORY", colors: ["#1b1b1b", "#f4efe6", "#ffb000"],
     brief: "Hours of interview footage that had to become a focused short documentary.",

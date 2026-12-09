@@ -69,7 +69,7 @@ function Tile({ c, r, d, y, intro, onOpen, panned }) {
   );
 }
 
-export default function Grid({ onOpen, centerTick, onMove, disabled }) {
+export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
   const [d, setD] = useState(measure);
   const y = useMotionValue(startY(d));
   const target = useRef(y.get()); // where wheel / keys are gliding to
@@ -83,13 +83,14 @@ export default function Grid({ onOpen, centerTick, onMove, disabled }) {
   // rows that can be on screen, including the ones curling over the edges
   const update = useCallback(() => {
     const Y = y.get();
+    if (scroll) scroll.set(Y);
     const reach = d.flat + d.radius * Math.PI * 0.62;
     const next = {
       r0: Math.floor((d.vh / 2 - reach - Y) / d.ch) - 1,
       r1: Math.ceil((d.vh / 2 + reach - Y) / d.ch),
     };
     setRange(prev => (prev && prev.r0 === next.r0 && prev.r1 === next.r1 ? prev : next));
-  }, [d, y]);
+  }, [d, y, scroll]);
   useMotionValueEvent(y, "change", update);
   useLayoutEffect(update, [update]);
 

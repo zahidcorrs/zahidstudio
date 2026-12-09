@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CONFIG } from "./data.js";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { CONFIG, PROJECTS } from "./data.js";
 import Grid from "./components/Grid.jsx";
+import RunStrip from "./components/RunStrip.jsx";
 import { Intro, Loader } from "./components/Intro.jsx";
 import Curtain from "./components/Curtain.jsx";
 import Logo from "./components/Logo.jsx";
@@ -30,6 +31,8 @@ export default function App() {
   const [hint, setHint] = useState(true);
   const [centerTick, setCenterTick] = useState(0);
   const busy = useRef(false);
+  const scroll = useMotionValue(0); // grid scroll position, drives the run cycle
+  const reelIdx = PROJECTS.findIndex(p => p.reel);
   const clock = useClock();
   const overlayOpen = about || !!project;
 
@@ -73,8 +76,9 @@ export default function App() {
 
   return (
     <>
-      {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} />}
+      {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} scroll={scroll} />}
       <div className="edge t" /><div className="edge b" />
+      {phase === "done" && <RunStrip scroll={scroll} hidden={overlayOpen} />}
 
       <AnimatePresence>
         {hint && phase === "done" && !overlayOpen && (
@@ -102,6 +106,15 @@ export default function App() {
         {menu ? "close" : "contact me"}
       </motion.button>
       <div className="pill clock" aria-label="local time">{clock}</div>
+      <AnimatePresence>
+        {!overlayOpen && reelIdx >= 0 && (
+          <motion.button key="reel" className="pill reel" type="button" style={{ x: "-50%" }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.96 }} onClick={() => openProject(reelIdx, null)}>
+            <i aria-hidden="true">▶</i> showreel
+          </motion.button>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {!overlayOpen && (
           <motion.button key="about" className="pill about" type="button" {...pillMotion}

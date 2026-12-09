@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { animate, AnimatePresence, motion } from "framer-motion";
 import { ABOUT_PHOTOS, PROJECTS } from "../data.js";
 import Media, { Placeholder } from "./Media.jsx";
+import { ReelScreen, ReelTimeline, useReel } from "./Reel.jsx";
 
 const EASE = [0.2, 0.8, 0.2, 1];
 
@@ -83,7 +84,7 @@ export function About() {
 /* ───────── project ───────── */
 
 /* The media box grows out of the tile that was clicked (measured FLIP). */
-function ProjectMedia({ p, from }) {
+function ProjectMedia({ p, from, children }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -98,8 +99,18 @@ function ProjectMedia({ p, from }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <motion.div ref={ref} className="p-media" exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.3 } }}>
-      <Media p={p} controls={!!p.video} />
+      {children || <Media p={p} controls={!!p.video} />}
     </motion.div>
+  );
+}
+
+function ReelBlock({ p, from }) {
+  const reel = useReel(p.reel);
+  return (
+    <>
+      <ProjectMedia p={p} from={from}><ReelScreen reel={reel} /></ProjectMedia>
+      <ReelTimeline reel={reel} />
+    </>
   );
 }
 
@@ -131,13 +142,15 @@ function CaseStudy({ p, scroller }) {
         </motion.div>
       )}
 
-      <div className="cs-gallery">
-        {cs.gallery.map(g => (
-          <motion.figure key={g.src} className={`cs-shot ${g.span || "full"}`} {...inView}>
-            <img src={g.src} alt={g.alt} loading="lazy" decoding="async" />
-          </motion.figure>
-        ))}
-      </div>
+      {cs.gallery && cs.gallery.length > 0 && (
+        <div className="cs-gallery">
+          {cs.gallery.map(g => (
+            <motion.figure key={g.src} className={`cs-shot ${g.span || "full"}`} {...inView}>
+              <img src={g.src} alt={g.alt} loading="lazy" decoding="async" />
+            </motion.figure>
+          ))}
+        </div>
+      )}
 
       {cs.credits && (
         <motion.div className="card" {...inView}>
@@ -175,10 +188,10 @@ export function Project({ open, onGo }) {
           <motion.p className="eyebrow" variants={rise}>project {pad(idx)} / {pad(n - 1)}</motion.p>
           <motion.h2 variants={rise}>{p.title}</motion.h2>
           <motion.div className="p-meta" variants={rise}>
-            <span>{p.client}</span><span>{p.year}</span><span>{p.role}</span>
+            {[p.client, p.year, p.role].filter(Boolean).map(m => <span key={m}>{m}</span>)}
           </motion.div>
-          <ProjectMedia p={p} from={from} />
-          {p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : (
+          {p.reel ? <ReelBlock p={p} from={from} /> : <ProjectMedia p={p} from={from} />}
+          {p.reel ? null : p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : (
             <motion.div className="card" variants={rise}>
               <h3>the project</h3>
               <Row h="the brief"><p>{p.brief}</p></Row>

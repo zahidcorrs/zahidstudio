@@ -28,6 +28,17 @@ export function Placeholder({ p, motif = p.motif }) {
     case "frame":
       inner = (<>{[1, 2, 3, 4].map(i => <i key={i} className="fr" style={{ "--i": i }} />)}<i className="play" /></>);
       break;
+    case "title":
+      inner = (<>
+        {p.kicker && <b className="kick">{p.kicker}</b>}
+        <b className="big">{word}</b>
+        {p.play && <i className="playbtn" />}
+        <i className="tl">
+          {[0, 25, 50, 75, 100].map(x => <i key={x} className="kf" style={{ left: `${x}%` }} />)}
+          <i className="head" />
+        </i>
+      </>);
+      break;
     default:
   }
   return <div className={`ph m-${motif}`} style={{ "--a": a, "--b": b, "--c": c }}>{inner}</div>;
