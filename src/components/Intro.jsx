@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { animate, motion } from "framer-motion";
-import { HOUSES, Z } from "../theme.js";
+import { Z } from "../theme.js";
 
 const EASE_IO = [0.77, 0, 0.18, 1];
 const EASE = [0.2, 0.8, 0.2, 1];
@@ -41,7 +41,7 @@ export function Loader({ onDone, onSkip }) {
   const a = local * Math.PI * 2;
   return (
     <motion.div className="loader" aria-hidden="true" onClick={onSkip}
-      exit={{ opacity: 0 }} transition={{ duration: 0.45 }}>
+      exit={{ y: "-100%" }} transition={{ duration: 1.05, ease: EASE_IO }}>
       <div className="ld-top"><Crosses /><span>zahid studio</span></div>
 
       <svg className="leader" viewBox="-200 -200 400 400">
@@ -71,71 +71,3 @@ export function Loader({ onDone, onSkip }) {
   );
 }
 
-/* ── 2. "welcome to the portfolio" over a sunrise ── */
-const LINES = [["welcome", "to"], ["the", "portfolio"]];
-
-export function Intro({ typing, onDone, onSkip }) {
-  useEffect(() => {
-    if (!typing) return;
-    const tm = setTimeout(onDone, 3300);
-    return () => clearTimeout(tm);
-  }, [typing, onDone]);
-
-  let n = 0;
-  return (
-    <motion.div className="intro" aria-hidden="true" onClick={onSkip}
-      exit={{ y: "-100%" }} transition={{ duration: 1.05, ease: EASE_IO }}>
-      <div className="ld-top"><Crosses /><span>zahid studio</span></div>
-
-      <svg className="intro-scene" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <clipPath id="in-hz"><rect x="-600" y="0" width="2400" height="299" /></clipPath>
-          <clipPath id="in-sc"><circle cx="600" cy="200" r="150" /></clipPath>
-          <path id="in-hs" d={HOUSES} fill={Z.night} stroke={Z.cream} strokeOpacity=".2" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        </defs>
-        <g clipPath="url(#in-hz)">
-          <motion.g initial={{ y: 290 }} animate={{ y: typing ? 0 : 290 }} transition={{ duration: 2.6, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}>
-            <circle cx="600" cy="200" r="150" fill={Z.sun} />
-            <g clipPath="url(#in-sc)">
-              <g className="stripes" fill={Z.night}>
-                {Array.from({ length: 7 }, (_, i) => <rect key={i} x="430" y={196 + i * 28} width="340" height="10" />)}
-              </g>
-            </g>
-          </motion.g>
-        </g>
-        <g transform="translate(0 300) scale(.85 1) translate(0 -300)">
-          {[-1, 0, 1, 2, 3].map(i => <use key={i} href="#in-hs" x={-40 + i * 600} />)}
-        </g>
-        <line x1="-600" y1="300" x2="1800" y2="300" stroke={Z.cream} strokeOpacity=".35" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      </svg>
-
-      <h1 className="welcome">
-        {LINES.map((words, li) => (
-          <span className="line" key={li}>
-            {words.map(w => (
-              <span className={`word${w === "portfolio" ? " hot" : ""}`} key={w}>
-                {[...w].map((ch, ci) => {
-                  const i = n++;
-                  return (
-                    <motion.span key={ci} className="ch"
-                      initial={{ y: "115%", rotate: 10 }} animate={typing ? { y: "0%", rotate: 0 } : { y: "115%", rotate: 10 }}
-                      transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1], delay: 0.25 + i * 0.04 }}>
-                      {ch}
-                    </motion.span>
-                  );
-                })}
-              </span>
-            ))}
-          </span>
-        ))}
-      </h1>
-      <motion.div className="welcome-tl" initial={{ scaleX: 0 }} animate={{ scaleX: typing ? 1 : 0 }}
-        transition={{ duration: 1.1, ease: EASE_IO, delay: 1.1 }}>
-        {[0, 0.5, 1].map((f, i) => (
-          <motion.i key={f} style={{ left: `${f * 100}%` }} initial={{ scale: 0 }} animate={{ scale: typing ? 1 : 0 }}
-            transition={{ duration: 0.4, ease: EASE, delay: 1.3 + i * 0.35 }} />
-        ))}
-      </motion.div>
-    </motion.div>
-  );
-}

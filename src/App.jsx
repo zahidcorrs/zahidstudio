@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "frame
 import { CONFIG, PROJECTS } from "./data.js";
 import Grid from "./components/Grid.jsx";
 import RunStrip from "./components/RunStrip.jsx";
-import { Intro, Loader } from "./components/Intro.jsx";
+import { Loader } from "./components/Intro.jsx";
 import Curtain from "./components/Curtain.jsx";
 import Logo from "./components/Logo.jsx";
 import { About, Project } from "./components/Overlays.jsx";
@@ -40,7 +40,7 @@ export default function App() {
     if (phase === "done") { try { sessionStorage.setItem("introSeen", "1"); } catch { /* private mode */ } }
   }, [phase]);
 
-  const finishLoading = useCallback(() => setPhase(p => (p === "loading" ? "typing" : p)), []);
+  // countdown → straight to the grid (the welcome screen is parked for a later, more artistic version)
   const finishIntro = useCallback(() => setPhase("done"), []);
   const hideHint = useCallback(() => setHint(false), []);
 
@@ -151,10 +151,7 @@ export default function App() {
       {/* transitions */}
       <AnimatePresence>{curtain && <Curtain key={curtain} text={curtain} />}</AnimatePresence>
       <AnimatePresence>
-        {phase !== "done" && <Intro key="intro" typing={phase === "typing"} onDone={finishIntro} onSkip={finishIntro} />}
-      </AnimatePresence>
-      <AnimatePresence>
-        {phase === "loading" && <Loader key="loader" onDone={finishLoading} onSkip={finishIntro} />}
+        {phase === "loading" && <Loader key="loader" onDone={finishIntro} onSkip={finishIntro} />}
       </AnimatePresence>
     </>
   );

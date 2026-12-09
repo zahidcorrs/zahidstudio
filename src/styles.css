@@ -90,9 +90,8 @@ a { color: inherit; }
 .menu a span { color: var(--muted); }
 
 /* ───────── loader + intro ───────── */
-.loader, .intro { position: fixed; inset: 0; background: #16161F; color: #F4F1EA; cursor: pointer; overflow: hidden; }
+.loader { position: fixed; inset: 0; background: #16161F; color: #F4F1EA; cursor: pointer; overflow: hidden; }
 .loader { z-index: 100; display: grid; place-items: center; }
-.intro { z-index: 90; }
 .ld-top { position: absolute; left: 4vw; top: calc(26px + var(--safe-t)); display: flex; align-items: center; gap: 14px; z-index: 2;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: #FF6F91; }
 .zxs { display: block; width: auto; }
@@ -108,19 +107,7 @@ a { color: inherit; }
 .ld-tl .ph { position: absolute; top: -22px; width: 8px; height: 42px; translate: -50% 0; background: #FF6F91; border-radius: 2px; }
 .ld-tl .ph::before { content: ""; position: absolute; left: -6px; top: 0; width: 20px; height: 10px; background: #FF6F91; clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%); }
 
-.intro-scene { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 52vh; }
-.intro-scene .stripes { animation: stripes 1.2s linear infinite; }
-@keyframes stripes { to { transform: translateY(28px); } }
-.welcome { position: absolute; left: 0; right: 0; top: 22vh; margin: 0; padding: 0 20px; text-align: center; font-weight: 800;
-  line-height: 1; letter-spacing: -.03em; font-size: clamp(44px, 8vw, 116px); color: #F4F1EA; }
-.welcome .line { display: block; }
-.welcome .word { display: inline-block; overflow: hidden; padding: 0 .12em .1em; vertical-align: top; }
-.welcome .word.hot { color: #FF6F91; }
-.welcome .ch { display: inline-block; transform-origin: 0 100%; }
-.welcome-tl { position: absolute; left: 50%; top: calc(22vh + clamp(44px, 8vw, 116px) * 2.25); width: min(46vw, 420px); margin-left: calc(min(46vw, 420px) / -2);
-  height: 2px; background: rgba(244,241,234,.35); transform-origin: 0 50%; }
-.welcome-tl i { position: absolute; top: 1px; width: 12px; height: 12px; translate: -50% -50%; rotate: 45deg; background: #FF6F91; }
-@media (max-width: 640px) { .ld-top { left: 18px; } .ld-bottom { left: 18px; right: 18px; } .intro-scene { height: 40vh; } }
+@media (max-width: 640px) { .ld-top { left: 18px; } .ld-bottom { left: 18px; right: 18px; } }
 
 /* ───────── curtain ───────── */
 .curtain { position: fixed; inset: 0; z-index: 80; background: #0b0b0b; color: #f3f3f3; display: grid; place-items: center; }

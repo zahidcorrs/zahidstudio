@@ -10,6 +10,7 @@ import { HOUSES, Z, figure, pose } from "../theme.js";
 const INK = Z.night, BG = "#ffffff";
 const SCALE = 0.62;          // runner size in the scene (same as the original)
 const CYCLE = 0.64;          // seconds per run cycle
+const HOUSE_SIZE = 0.42;     // houses at 42% of the original size, outline only
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 
 function measure() {
@@ -23,6 +24,8 @@ function measure() {
 export default function RunStrip({ scroll, hidden }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   const [d, setD] = useState(measure);
   useEffect(() => {
     const onResize = () => setD(measure());
@@ -32,7 +35,7 @@ export default function RunStrip({ scroll, hidden }) {
 
   const tlLen = d.vw - 2 * d.m;
   const ticks = Math.floor(tlLen / 20);
-  const copies = Math.ceil(d.vw / (600 * 0.85)) + 2;
+  const copies = Math.ceil(d.vw / (600 * 0.85 * HOUSE_SIZE)) + 2;
 
   useEffect(() => {
     const svg = ref.current;
@@ -42,6 +45,19 @@ export default function RunStrip({ scroll, hidden }) {
     const keys = [...svg.querySelectorAll("[data-key]")];
     const t0 = performance.now();
     let last = scroll.get(), s = 0, runK = 0, dir = 1, cityX = 0, raf = 0, dirty = true;
+    const held = []; // arrow keys currently pressed: +1 = right, -1 = left
+    const KEYS = { ArrowRight: 1, ArrowLeft: -1 };
+    const onDown = e => {
+      const k = KEYS[e.key];
+      if (!k || hiddenRef.current || e.target.closest?.("input, textarea, [role=slider]")) return;
+      e.preventDefault();
+      if (!held.includes(k)) held.push(k);
+    };
+    const onUp = e => { const i = held.indexOf(KEYS[e.key]); if (i >= 0) held.splice(i, 1); };
+    const onBlur = () => { held.length = 0; };
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
 
     const loop = now => {
       const rt = (now - t0) / 1000;
@@ -50,6 +66,8 @@ export default function RunStrip({ scroll, hidden }) {
       const cur = scroll.get();
       let dy = last - cur; last = cur;
       if (Math.abs(dy) > 600) dy = 0; // a jump, not a scroll
+      // ← / → run the character on its own, without moving the grid
+      if (held.length && !hiddenRef.current) dy = held[held.length - 1] * 5;
       const speed = Math.min(Math.abs(dy), 14);
       if (speed > 0.25) dir = dy > 0 ? 1 : -1;
       const target = reduce ? 0 : Math.min(1, speed / 4);
@@ -112,7 +130,12 @@ export default function RunStrip({ scroll, hidden }) {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
   }, [scroll, reduce, d, tlLen]);
 
   return (
@@ -123,7 +146,7 @@ export default function RunStrip({ scroll, hidden }) {
         <clipPath id="rs-sc"><circle cx="0" cy="200" r="120" /></clipPath>
         <clipPath id="rs-hz"><rect x="0" y="0" width={d.vw} height="299" /></clipPath>
         <clipPath id="rs-sr"><rect x="-130" y="206" width="260" height="130" /></clipPath>
-        <path id="rs-hs" d={HOUSES} fill={BG} stroke={INK} strokeOpacity=".22" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+        <path id="rs-hs" d={HOUSES} fill="none" stroke={INK} strokeOpacity=".22" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
       </defs>
       <g clipPath="url(#rs-hz)">
         <g data-k="sun">
@@ -135,7 +158,7 @@ export default function RunStrip({ scroll, hidden }) {
           </g></g>
         </g>
       </g>
-      <g transform="translate(0 300) scale(.85 1) translate(0 -300)">
+      <g transform={`translate(0 300) scale(${0.85 * HOUSE_SIZE} ${HOUSE_SIZE}) translate(0 -300)`}>
         <g data-k="city">{Array.from({ length: copies }, (_, i) => <use key={i} href="#rs-hs" x={-40 + i * 600} />)}</g>
       </g>
       <line x1="0" y1="300" x2={d.vw} y2="300" stroke={INK} strokeOpacity=".3" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
