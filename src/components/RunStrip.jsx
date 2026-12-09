@@ -1,19 +1,21 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 
-/* A run cycle tied to scrolling, over a parallax Amsterdam skyline.
-   Scroll down → runs forward, scroll up → turns and runs back,
-   stop → eases into a standing pose. The ground is a timeline ruler
-   whose keyframe diamonds light up as the runner passes them.
+/* The zahidstudio run cycle, tied to scrolling.
+   Dark Amsterdam skyline, low sun with stripes, pink runner with grey
+   onion skins, ✕✕✕ and a keyframe timeline whose playhead runs through
+   one cycle (contact · down · passing · up · contact).
+   Scroll down → runs forward, scroll up → turns back, stop → stands.
+   The runner is drawn in code; it can later be swapped for your own
+   run-cycle drawings (a PNG sprite sheet), keeping the same logic.      */
 
-   The runner is drawn in code for now; it can later be swapped for your
-   own run-cycle drawings (a PNG sprite sheet), keeping the same logic.  */
-
-const ACCENT = "#ff5b2e";
-const INK = "17,17,17";
+const C = {
+  bg: "#16171d", pink: "#ff6b8b", pinkDark: "#c4506e", xDim: "#5b2b3d",
+  house: "#4b4c52", ground: "#6b6c70", sun: "#f5bf7a", cream: "#f3efe6",
+  text: "#9d9ea3", ghost: "rgba(200,200,206,.55)", ghostKey: "#7a7b80",
+};
 const STRIDE = 130;   // px of scroll per full cycle (two steps)
 const FRAMES = 16;    // drawings per cycle, for the frame counter
-const POSES = ["contact", "down", "passing", "up"];
 const lerp = (a, b, k) => a + (b - a) * k;
 
 /* ── pose: joint angles (radians, 0 = straight down, + = forward) ── */
@@ -24,71 +26,85 @@ function legAngles(q) {
 function pose(phase, run) {
   const a = legAngles(phase), b = legAngles(phase + 0.5);
   const s = 2 * Math.PI * phase;
-  const k = run;
   return {
-    lean: lerp(0.02, 0.2, k),
-    legA: { thigh: lerp(0.04, a.thigh, k), knee: lerp(0.06, a.knee, k) },
-    legB: { thigh: lerp(-0.04, b.thigh, k), knee: lerp(0.06, b.knee, k) },
-    armA: { upper: lerp(0.06, -0.8 * Math.sin(s), k), fore: lerp(0.25, 1.5, k) },
-    armB: { upper: lerp(-0.06, 0.8 * Math.sin(s), k), fore: lerp(0.25, 1.5, k) },
+    lean: lerp(0.02, 0.2, run),
+    legA: { thigh: lerp(0.04, a.thigh, run), knee: lerp(0.06, a.knee, run) },
+    legB: { thigh: lerp(-0.04, b.thigh, run), knee: lerp(0.06, b.knee, run) },
+    armA: { upper: lerp(0.06, -0.8 * Math.sin(s), run), fore: lerp(0.25, 1.5, run) },
+    armB: { upper: lerp(-0.06, 0.8 * Math.sin(s), run), fore: lerp(0.25, 1.5, run) },
   };
 }
 
-/* ── skyline: canal houses with different gables, repeating every PERIOD px ── */
-const PERIOD = 1040;
+/* ── skyline in design units (ground = 0, sun top = 302), repeats every period ── */
 function makeHouses() {
-  let seed = 7;
+  let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const list = [];
-  for (let x = 0; x < PERIOD;) {
-    const w = 26 + Math.round(rnd() * 20), h = 24 + Math.round(rnd() * 22);
-    list.push({ x, w, h, type: Math.floor(rnd() * 4), win: rnd() > 0.35 });
-    x += w + 4 + Math.round(rnd() * 6);
+  let x = 0;
+  while (x < 1900) {
+    const w = 60 + Math.round(rnd() * 14), h = 196 + Math.round(rnd() * 34);
+    list.push({ x, w, h, type: Math.floor(rnd() * 4) });
+    x += w + 22;
   }
-  return list;
+  return { list, period: x };
 }
-function housePath(ctx, x, g, hs) {
-  const { w, h, type } = hs, top = g - h;
-  ctx.moveTo(x, g); ctx.lineTo(x, top);
-  if (type === 0) { ctx.lineTo(x + w / 2, top - w * 0.45); ctx.lineTo(x + w, top); }          // pointed
-  else if (type === 1) {                                                                       // stepped
-    const st = w / 6;
-    ctx.lineTo(x + st, top); ctx.lineTo(x + st, top - 5); ctx.lineTo(x + 2 * st, top - 5); ctx.lineTo(x + 2 * st, top - 10);
-    ctx.lineTo(x + 4 * st, top - 10); ctx.lineTo(x + 4 * st, top - 5); ctx.lineTo(x + 5 * st, top - 5); ctx.lineTo(x + 5 * st, top); ctx.lineTo(x + w, top);
-  } else if (type === 2) {                                                                     // bell
-    ctx.quadraticCurveTo(x + w * 0.1, top - 10, x + w * 0.3, top - 12);
-    ctx.lineTo(x + w * 0.3, top - 16); ctx.lineTo(x + w * 0.7, top - 16); ctx.lineTo(x + w * 0.7, top - 12);
-    ctx.quadraticCurveTo(x + w * 0.9, top - 10, x + w, top);
-  } else { ctx.lineTo(x + w, top); }                                                           // flat
+function housePath(ctx, x, g, w, h, type, s) {
+  const top = g - h;
+  ctx.moveTo(x, g);
+  if (type === 0) {                                   // flat, cut corner
+    const c = w * 0.16;
+    ctx.lineTo(x, top); ctx.lineTo(x + w - c, top); ctx.lineTo(x + w, top + c * 1.5);
+  } else if (type === 1) {                            // arched
+    const t = top + 24 * s;
+    ctx.lineTo(x, t + w / 2); ctx.arc(x + w / 2, t + w / 2, w / 2, Math.PI, 0);
+  } else if (type === 2) {                            // raised neck
+    const sh = top + 26 * s;
+    ctx.lineTo(x, sh); ctx.lineTo(x + w * 0.28, sh); ctx.lineTo(x + w * 0.28, top);
+    ctx.lineTo(x + w * 0.72, top); ctx.lineTo(x + w * 0.72, sh); ctx.lineTo(x + w, sh);
+  } else {                                            // pointed gable
+    ctx.lineTo(x, top + w * 0.5); ctx.lineTo(x + w / 2, top); ctx.lineTo(x + w, top + w * 0.5);
+  }
   ctx.lineTo(x + w, g);
 }
 
-/* ── runner drawing ── */
-function limb(ctx, x, y, a1, l1, a2, l2) {
-  const x1 = x + Math.sin(a1) * l1, y1 = y + Math.cos(a1) * l1;
-  const x2 = x1 + Math.sin(a2) * l2, y2 = y1 + Math.cos(a2) * l2;
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-  return y2;
+/* ── runner: polylines + head, drawn solid (pink) or as an onion skin (grey outline) ── */
+function runnerShape(x, ground, P, dir, f) {
+  const seg = (sx, sy, a1, l1, a2, l2) => {
+    const x1 = sx + Math.sin(a1) * l1 * dir, y1 = sy + Math.cos(a1) * l1;
+    return [[sx, sy], [x1, y1], [x1 + Math.sin(a2) * l2 * dir, y1 + Math.cos(a2) * l2]];
+  };
+  const T = 17 * f, S = 17 * f, B = 19 * f, U = 11 * f, F = 10 * f;
+  const foot = l => Math.cos(l.thigh) * T + Math.cos(l.thigh - l.knee) * S;
+  const hipY = ground - Math.max(foot(P.legA), foot(P.legB)) - 2.4 * f;
+  const nx = x + Math.sin(P.lean) * B * dir, ny = hipY - Math.cos(P.lean) * B;
+  return {
+    far: [seg(x, hipY, P.legB.thigh, T, P.legB.thigh - P.legB.knee, S), seg(nx, ny + 2 * f, P.armB.upper, U, P.armB.upper + P.armB.fore, F)],
+    body: [[x, hipY], [nx, ny]],
+    near: [seg(x, hipY, P.legA.thigh, T, P.legA.thigh - P.legA.knee, S), seg(nx, ny + 2 * f, P.armA.upper, U, P.armA.upper + P.armA.fore, F)],
+    head: [nx + Math.sin(P.lean) * 8 * f * dir, ny - 8.5 * f, 6.2 * f],
+  };
 }
-function footY(l) { return Math.cos(l.thigh) * 17 + Math.cos(l.thigh - l.knee) * 17; }
-function drawRunner(ctx, x, ground, P, dir, color, farAlpha) {
+function line(ctx, pts) { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke(); }
+function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
+
+function drawRunner(ctx, sh, f, ghost, alpha) {
+  const limbW = 5.4 * f, bodyW = 6.2 * f;
   ctx.save();
-  ctx.translate(x, 0); ctx.scale(dir, 1);
-  const hipY = ground - Math.max(footY(P.legA), footY(P.legB)) - 1.5;
-  const neckX = Math.sin(P.lean) * 19, neckY = hipY - Math.cos(P.lean) * 19;
-  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = color; ctx.fillStyle = color;
-  // far limbs
-  ctx.globalAlpha = farAlpha; ctx.lineWidth = 4.2;
-  limb(ctx, 0, hipY, P.legB.thigh, 17, P.legB.thigh - P.legB.knee, 17);
-  limb(ctx, neckX, neckY + 2, P.armB.upper, 11, P.armB.upper + P.armB.fore, 10);
-  // body
-  ctx.globalAlpha = 1; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(0, hipY); ctx.lineTo(neckX, neckY); ctx.stroke();
-  ctx.beginPath(); ctx.arc(neckX + Math.sin(P.lean) * 8, neckY - 8, 5.6, 0, Math.PI * 2); ctx.fill();
-  // near limbs
-  ctx.lineWidth = 4.6;
-  limb(ctx, 0, hipY, P.legA.thigh, 17, P.legA.thigh - P.legA.knee, 17);
-  limb(ctx, neckX, neckY + 2, P.armA.upper, 11, P.armA.upper + P.armA.fore, 10);
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.globalAlpha = alpha;
+  const parts = [...sh.far.map(p => [p, limbW, C.pinkDark]), [sh.body, bodyW, C.pink], ...sh.near.map(p => [p, limbW, C.pink])];
+  const [hx, hy, hr] = sh.head;
+  if (ghost) {
+    // outline look: light stroke, then a darker core
+    ctx.strokeStyle = C.ghost;
+    parts.forEach(([p, w]) => { ctx.lineWidth = w + 2; line(ctx, p); });
+    ctx.fillStyle = C.ghost; ctx.beginPath(); ctx.arc(hx, hy, hr + 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(22,23,29,.82)"; ctx.fillStyle = "rgba(22,23,29,.82)";
+    parts.forEach(([p, w]) => { ctx.lineWidth = Math.max(0.5, w - 2); line(ctx, p); });
+    ctx.beginPath(); ctx.arc(hx, hy, Math.max(0.5, hr - 1), 0, Math.PI * 2); ctx.fill();
+  } else {
+    parts.forEach(([p, w, col]) => { ctx.strokeStyle = col; ctx.lineWidth = w; line(ctx, p); });
+    ctx.fillStyle = C.pink; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -98,76 +114,103 @@ export default function RunStrip({ scroll, hidden }) {
 
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext("2d");
-    const houses = makeHouses();
+    const { list: houses, period } = makeHouses();
     let W = 0, H = 0, dpr = 1;
+    let last = scroll.get(), dist = 0, phase = 0.3, cycles = 0, run = 0, dir = 1, dirty = true, raf = 0;
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = cv.clientWidth; H = cv.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       dirty = true;
     };
-    let last = scroll.get(), dist = 0, phase = 0.3, cycles = 0, run = 0, dir = 1, dirty = true, raf = 0;
     resize();
     window.addEventListener("resize", resize);
 
     const draw = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const g = H - 30;
-      const rx = Math.max(W * 0.3, 150);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+      const G = H - (H > 140 ? 56 : 46);          // ground line
+      const s = (G - 8) / 302;                    // design units → px
+      const f = 2.7 * s;                          // runner scale
+      const L = W * 0.04, R = W * 0.96;           // scene edges
+      const rx = W * 0.3;                         // runner x
+      const sx = W * 0.465;                       // sun x
 
-      // sun (infinitely far, so it doesn't move)
-      const sx = W * 0.62, sr = 50;
-      ctx.fillStyle = "#ffcf86";
-      ctx.beginPath(); ctx.arc(sx, g, sr, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = "#fff";
-      for (let i = 0; i < 4; i++) ctx.fillRect(sx - sr, g - 8 - i * 9, sr * 2, 2.4);
+      // sun (fixed: it's far away), with dark stripes across its lower half
+      ctx.fillStyle = C.sun;
+      ctx.beginPath(); ctx.arc(sx, G - 160 * s, 142 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = C.bg;
+      [[135, 8], [100, 9], [65, 10], [35, 12]].forEach(([y, h]) => ctx.fillRect(sx - 150 * s, G - y * s - h * s / 2, 300 * s, h * s));
+      ctx.fillRect(sx - 150 * s, G, 300 * s, 30 * s);
 
-      // skyline (slow parallax)
-      const off = ((dist * 0.35) % PERIOD + PERIOD) % PERIOD;
-      ctx.lineWidth = 1.2; ctx.strokeStyle = `rgba(${INK},.22)`; ctx.fillStyle = "#fff";
-      for (let rep = -1; rep <= Math.ceil(W / PERIOD); rep++) {
+      // skyline (parallax), clipped to the scene
+      ctx.save();
+      ctx.beginPath(); ctx.rect(L, 0, R - L, G); ctx.clip();
+      const P = period * s, off = (((dist * 0.35) % P) + P) % P;
+      ctx.fillStyle = C.bg; ctx.strokeStyle = C.house; ctx.lineWidth = Math.max(1.2, 2.6 * s); ctx.lineJoin = "miter";
+      for (let rep = -1; rep <= Math.ceil(W / P) + 1; rep++) {
         for (const hs of houses) {
-          const x = hs.x + rep * PERIOD - off;
-          if (x > W || x + hs.w < 0) continue;
-          ctx.beginPath(); housePath(ctx, x, g, hs); ctx.fill(); ctx.stroke();
-          if (hs.win) { ctx.strokeRect(x + hs.w * 0.3, g - hs.h * 0.62, hs.w * 0.4, hs.h * 0.28); }
+          const x = (hs.x * s) + rep * P - off, w = hs.w * s;
+          if (x > R || x + w < L) continue;
+          ctx.beginPath(); housePath(ctx, x, G, w, hs.h * s, hs.type, s); ctx.fill(); ctx.stroke();
         }
       }
+      ctx.restore();
 
-      // ground line + timeline ruler (moves at foot speed)
-      ctx.strokeStyle = `rgba(${INK},.3)`; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(0, g + 0.5); ctx.lineTo(W, g + 0.5); ctx.stroke();
-      const tick = 13, gOff = ((dist % tick) + tick) % tick;
-      const base = Math.floor(dist / tick);
-      ctx.strokeStyle = `rgba(${INK},.22)`;
-      for (let i = -1, x = -gOff; x < W + tick; i++, x += tick) {
-        const n = base + i + 1;
-        const key = ((n % 8) + 8) % 8 === 0;
-        if (key) {
-          const near = Math.abs(x - rx) < 10;
-          ctx.fillStyle = near ? ACCENT : `rgba(${INK},.35)`;
-          const s = near ? 4.6 : 3.4;
-          ctx.beginPath(); ctx.moveTo(x, g + 9 - s); ctx.lineTo(x + s, g + 9); ctx.lineTo(x, g + 9 + s); ctx.lineTo(x - s, g + 9); ctx.fill();
-        } else {
-          ctx.beginPath(); ctx.moveTo(x, g + 6); ctx.lineTo(x, g + (n % 4 === 0 ? 12 : 9)); ctx.stroke();
-        }
+      // ground
+      ctx.strokeStyle = C.ground; ctx.lineWidth = Math.max(1.2, 2.6 * s);
+      ctx.beginPath(); ctx.moveTo(L, G); ctx.lineTo(R, G); ctx.stroke();
+
+      // ✕✕✕
+      const xs = Math.max(8, 10 * s * 3), x0 = W * 0.1;
+      ctx.lineCap = "round"; ctx.lineWidth = Math.max(2.4, xs * 0.26);
+      [C.xDim, C.pink, C.xDim].forEach((col, i) => {
+        const cx = x0 + i * xs * 1.45, cy = 12 + xs / 2;
+        ctx.strokeStyle = col;
+        ctx.beginPath(); ctx.moveTo(cx - xs / 2, cy - xs / 2); ctx.lineTo(cx + xs / 2, cy + xs / 2);
+        ctx.moveTo(cx + xs / 2, cy - xs / 2); ctx.lineTo(cx - xs / 2, cy + xs / 2); ctx.stroke();
+      });
+
+      // shadows, onion skins, runner, keys above the heads
+      const ghosts = run > 0.15 ? [[0.14, 46], [0.07, 22]] : [];
+      ctx.lineWidth = Math.max(1.2, 3 * s);
+      if (ghosts.length) {
+        ctx.strokeStyle = "rgba(255,107,139,.35)";
+        ctx.beginPath(); ctx.ellipse(rx - dir * 40 * s, G + 3 * s, 68 * s, 9 * s, 0, 0, Math.PI * 2); ctx.stroke();
       }
+      ctx.strokeStyle = C.pink;
+      ctx.beginPath(); ctx.ellipse(rx, G + 3 * s, 70 * s, 9 * s, 0, 0, Math.PI * 2); ctx.stroke();
 
-      // onion skins, then the runner
-      if (run > 0.15) {
-        [0.14, 0.07].forEach((back, i) => {
-          drawRunner(ctx, rx - dir * (i ? 6 : 12), g, pose(phase - back, run), dir, `rgba(${INK},${i ? 0.16 : 0.08})`, 1);
-        });
-      }
-      drawRunner(ctx, rx, g, pose(phase, run), dir, ACCENT, 0.45);
+      ghosts.forEach(([back, dx], i) => {
+        const sh = runnerShape(rx - dir * dx * s, G, pose(phase - back, run), dir, f);
+        drawRunner(ctx, sh, f, true, i ? 0.95 : 0.7);
+        ctx.fillStyle = C.ghostKey; diamond(ctx, sh.head[0], sh.head[1] - sh.head[2] - 9 * s * 2.2, 6 * s * 1.6);
+      });
+      const me = runnerShape(rx, G, pose(phase, run), dir, f);
+      drawRunner(ctx, me, f, false, 1);
+      ctx.fillStyle = C.pink; diamond(ctx, me.head[0], me.head[1] - me.head[2] - 9 * s * 2.2, 6 * s * 1.6);
 
-      // frame counter + pose name
+      // frame counter + one-cycle keyframe timeline
+      const tx0 = W * 0.1, tx1 = W * 0.9, ty = G + (H - G) * 0.66;
       const frame = Math.floor((cycles + phase) * FRAMES);
-      const name = run < 0.25 ? "hold" : POSES[Math.floor((((phase * 2) % 1) * 4)) % 4];
-      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-      ctx.fillStyle = `rgba(${INK},.5)`;
-      ctx.fillText(`FRAME ${String(frame % 10000).padStart(4, "0")} · 25 fps · ${name}`, rx - 34, g + 25);
+      ctx.font = `700 ${H > 140 ? 12 : 11}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+      ctx.fillStyle = C.text; ctx.textBaseline = "alphabetic";
+      ctx.fillText(`FRAME ${String(frame % 1000).padStart(3, "0")} · 25 fps`, tx0, G + (H - G) * 0.4);
+
+      ctx.strokeStyle = C.ground; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(tx0, ty); ctx.lineTo(tx1, ty); ctx.stroke();
+      const n = 52;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= n; i++) {
+        const x = tx0 + ((tx1 - tx0) * i) / n;
+        ctx.beginPath(); ctx.moveTo(x, ty - (i % 5 === 0 ? 11 : 7)); ctx.lineTo(x, ty - 3); ctx.stroke();
+      }
+      ctx.fillStyle = C.cream;
+      for (let k = 0; k <= 4; k++) diamond(ctx, tx0 + ((tx1 - tx0) * k) / 4, ty, 6);
+      const px = tx0 + (tx1 - tx0) * phase;
+      ctx.fillStyle = C.pink;
+      ctx.fillRect(px - 2, ty - 13, 4, 23);
+      ctx.beginPath(); ctx.moveTo(px - 7, ty - 16); ctx.lineTo(px + 7, ty - 16); ctx.lineTo(px + 4, ty - 11); ctx.lineTo(px - 4, ty - 11); ctx.closePath(); ctx.fill();
     };
 
     const loop = () => {
