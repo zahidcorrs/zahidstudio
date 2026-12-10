@@ -138,8 +138,8 @@ export default function RunStrip({ scroll, hidden }) {
         const go = Math.min(1, runK * 1.6);
         g1.setAttribute("opacity", go); g2.setAttribute("opacity", go);
 
-        // keyframe diamonds over each head
-        const head = (p, dx) => [d.rx + dx + p.hx * SCALE, 300 + (p.hy - 300) * SCALE - 26];
+        // keyframe diamonds floating a little above each head
+        const head = (p, dx) => [d.rx + dx + p.hx * SCALE, 300 + (p.hy - 300) * SCALE - 38];
         const H = [head(ghostA, -40), head(ghostB, -20), head(me, 0)];
         arc.innerHTML = H.map(([x, y], i) =>
           `<rect x="-6" y="-6" width="12" height="12" transform="translate(${x} ${y}) rotate(45)" fill="${i === 2 ? Z.pink : INK}" fill-opacity="${i === 2 ? 1 : 0.3 * go}"/>`).join("");
