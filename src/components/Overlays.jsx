@@ -191,7 +191,7 @@ export function Project({ open, onGo }) {
             {[p.client, p.year, p.role].filter(Boolean).map(m => <span key={m}>{m}</span>)}
           </motion.div>
           {p.reel ? <ReelBlock p={p} from={from} /> : <ProjectMedia p={p} from={from} />}
-          {p.reel ? null : p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : (
+          {p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : p.reel && !p.brief ? null : (
             <motion.div className="card" variants={rise}>
               <h3>the project</h3>
               <Row h="the brief"><p>{p.brief}</p></Row>

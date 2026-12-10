@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationFrame, useMotionValueEvent, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 
 /* Showreel with chapters. One clock (t, in seconds) drives everything:
@@ -9,16 +9,22 @@ const FPS = 25;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
+const VIMEO = "https://player.vimeo.com";
+
 export function useReel(cfg) {
   const reduce = useReducedMotion();
   const { chapters, video } = cfg;
+  const vimeo = !video && cfg.vimeo ? String(cfg.vimeo) : null; // a video file wins over Vimeo
   const videoRef = useRef(null);
+  const iframeRef = useRef(null);
   const scrubbing = useRef(false);
   const t = useMotionValue(0);
   const [duration, setDuration] = useState(cfg.duration || 90);
   const dur = useRef(duration); dur.current = duration;
-  const [playing, setPlaying] = useState(!reduce);
+  const [playing, setPlaying] = useState(!reduce && !vimeo);
   const [chapter, setChapter] = useState(0);
+  // Vimeo reports its time a few times a second; between reports we count on ourselves
+  const clock = useRef({ sec: 0, at: 0, playing: false });
 
   useMotionValueEvent(t, "change", v => {
     let c = 0;
@@ -26,9 +32,45 @@ export function useReel(cfg) {
     setChapter(prev => (prev === c ? prev : c));
   });
 
+  const post = (method, value) => {
+    const w = iframeRef.current && iframeRef.current.contentWindow;
+    if (w) w.postMessage(JSON.stringify(value === undefined ? { method } : { method, value }), VIMEO);
+  };
+
+  // talk to the Vimeo player (its postMessage API)
+  useEffect(() => {
+    if (!vimeo) return;
+    const onMsg = e => {
+      if (e.origin !== VIMEO || !iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
+      let m = e.data;
+      if (typeof m === "string") { try { m = JSON.parse(m); } catch { return; } }
+      if (!m) return;
+      if (m.event === "ready") {
+        ["timeupdate", "playProgress", "play", "pause", "seeked"].forEach(ev => post("addEventListener", ev));
+        post("getDuration");
+      }
+      if (m.method === "getDuration" && m.value) setDuration(m.value);
+      if (m.event === "timeupdate" || m.event === "playProgress" || m.event === "seeked") {
+        const d = m.data || {};
+        if (d.duration) setDuration(d.duration);
+        if (typeof d.seconds === "number") clock.current = { ...clock.current, sec: d.seconds, at: performance.now() };
+      }
+      if (m.event === "play") { clock.current = { ...clock.current, playing: true, at: performance.now() }; setPlaying(true); }
+      if (m.event === "pause") { clock.current = { ...clock.current, playing: false }; setPlaying(false); }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [vimeo]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useAnimationFrame((_, dt) => {
     const v = videoRef.current;
     if (v) { t.set(v.currentTime); return; }
+    if (vimeo) {
+      if (scrubbing.current) return;
+      const c = clock.current;
+      t.set(clamp(c.sec + (c.playing ? (performance.now() - c.at) / 1000 : 0), 0, dur.current));
+      return;
+    }
     if (playing && !scrubbing.current) t.set((t.get() + dt / 1000) % dur.current);
   });
 
@@ -36,21 +78,33 @@ export function useReel(cfg) {
     s = clamp(s, 0, dur.current - 0.01);
     t.set(s);
     if (videoRef.current) videoRef.current.currentTime = s;
+    if (vimeo) { post("setCurrentTime", s); clock.current = { ...clock.current, sec: s, at: performance.now() }; }
   };
   const toggle = () => {
     const v = videoRef.current;
     if (v) { if (v.paused) v.play(); else v.pause(); }
+    else if (vimeo) post(clock.current.playing ? "pause" : "play");
     else setPlaying(p => !p);
   };
-  return { chapters, video, videoRef, t, duration, setDuration, dur, chapter, playing, setPlaying, toggle, seek, scrubbing };
+  return { chapters, video, vimeo, videoRef, iframeRef, post, t, duration, setDuration, dur, chapter, playing, setPlaying, toggle, seek, scrubbing };
 }
 
 /* What sits inside the big media box. */
 export function ReelScreen({ reel }) {
-  const { chapters, chapter, video, videoRef, t, playing, toggle, setDuration, setPlaying } = reel;
+  const { chapters, chapter, video, vimeo, videoRef, iframeRef, t, playing, toggle, setDuration, setPlaying } = reel;
   const [muted, setMuted] = useState(true);
   const frame = useTransform(t, v => `FRAME ${String(Math.floor(v * FPS)).padStart(4, "0")} · ${FPS} fps`);
   const time = useTransform(t, v => fmt(v));
+  if (vimeo) {
+    // Vimeo's own controls handle play / sound / fullscreen; our timeline below stays in sync
+    const src = `${VIMEO}/video/${vimeo}?autoplay=1&muted=1&loop=1&title=0&byline=0&portrait=0&dnt=1&api=1`;
+    return (
+      <div className="reel-screen">
+        <iframe ref={iframeRef} className="reel-vimeo" src={src} title="Showreel"
+          allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
+      </div>
+    );
+  }
   return (
     <div className="reel-screen" onClick={toggle}>
       {video ? (

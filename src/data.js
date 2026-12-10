@@ -30,21 +30,37 @@ export const CONFIG = {
    personal project, Zavre — the order a recruiter should see them in.  */
 export const PROJECTS = [
   /* ── Showreel ───────────────────────────────────────────────────────────
-     Add your reel:  video: "assets/showreel/showreel.mp4"  (H.264 MP4, 1080p).
+     Now playing from Vimeo:  vimeo: "724457057"  (the number at the end of your Vimeo link).
+     New reel later? Upload it to Vimeo and swap the number — that's all.
+     (Or use a file instead: video: "assets/showreel/showreel.mp4" — a file wins over Vimeo.)
      chapters: t = start time in seconds. Change labels/times to match your cut.
-     duration is only used until a real video is added (then it's read from the file). */
+     duration is a fallback; the real length is read from Vimeo / the file. */
   { title: "Showreel", client: "Animation · motion graphics · edit", year: "2026", role: "Showreel",
     motif: "title", word: "SHOWREEL", kicker: "showreel 2026", play: true, colors: ["#0b0b0b", "#f3f3f3", "#ff5b2e"],
     reel: {
+      vimeo: "724457057",
       video: "",
-      duration: 90,
+      duration: 183,
       chapters: [
         { t: 0, label: "character animation" },
-        { t: 18, label: "motion graphics" },
-        { t: 36, label: "kinetic type" },
-        { t: 54, label: "video editing" },
-        { t: 72, label: "interaction" },
+        { t: 37, label: "motion graphics" },
+        { t: 73, label: "kinetic type" },
+        { t: 110, label: "video editing" },
+        { t: 146, label: "interaction" },
       ],
+    },
+    // EDIT: the text under the reel (same layout as the other project pages)
+    brief: "A selection of my work across animation, VFX, art direction, motion graphics, 3D visualization and editing.",
+    caseStudy: {
+      tagline: "Three minutes of timing, craft and storytelling.",
+      sections: [
+        { h: "what's inside", p: "Highlights from client work and personal pieces: character animation, motion graphics, kinetic type, 3D visualization and edits." },
+        { h: "my role", p: "Across these projects I animated, designed, directed and edited, often taking a piece from the first storyboard to the final export." },
+        { h: "toolkit", p: "After Effects, Premiere Pro, Illustrator, Photoshop, 3D tools and generative AI in my workflow." },
+        { h: "music", p: "Credit the track here: artist name and title." },
+      ],
+      gallery: [],
+      link: { label: "watch on vimeo", href: "https://vimeo.com/724457057" },
     } },
 
   /* ── NW32 (master's project, Dutch Design Week) ─────────────────────────
