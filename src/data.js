@@ -13,7 +13,8 @@ export const CONFIG = {
   name: "zahid", // shown top-left
   title: "motion & interaction designer",
   links: [ // the "contact me" menu
-    { label: "email", href: "mailto:zahidcorrs@gmail.com" },
+    // email: opens a new Gmail message to this address (in a new tab) and copies the address
+    { label: "email", email: "zahidcorrs@gmail.com" },
     { label: "linkedin", href: "https://www.linkedin.com/in/zahid-corrs" },
     { label: "showreel on vimeo", href: "https://vimeo.com/724457057" },
     { label: "instagram", href: "https://www.instagram.com/zahidcorrs9" },

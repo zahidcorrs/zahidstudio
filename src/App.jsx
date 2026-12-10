@@ -28,6 +28,8 @@ export default function App() {
   const [about, setAbout] = useState(false);
   const [project, setProject] = useState(null); // { idx, from }
   const [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { if (!menu) setCopied(false); }, [menu]);
   const [hint, setHint] = useState(true);
   const [centerTick, setCenterTick] = useState(0);
   const busy = useRef(false);
@@ -136,14 +138,21 @@ export default function App() {
           <motion.nav id="contact-menu" className="menu" aria-label="Contact links"
             initial={{ opacity: 0, scale: 0.85, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: -6 }} transition={{ duration: 0.35, ease: EASE }}>
-            {CONFIG.links.map((l, i) => (
-              <motion.a key={l.label} href={l.href}
-                {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}
-                initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.05 + i * 0.04 } }}
-                whileHover="hover">
-                {l.label}<motion.span variants={{ hover: { x: 2, y: -2, color: "#111" } }}>↗</motion.span>
-              </motion.a>
-            ))}
+            {CONFIG.links.map((l, i) => {
+              const href = l.email
+                ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(l.email)}`
+                : l.href;
+              return (
+                <motion.a key={l.label} href={href} target="_blank" rel="noopener"
+                  title={l.email || undefined}
+                  onClick={l.email ? () => { setCopied(true); navigator.clipboard?.writeText(l.email).catch(() => {}); } : undefined}
+                  initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.05 + i * 0.04 } }}
+                  whileHover="hover">
+                  {l.email ? (copied ? "copied ✓ " + l.email : l.email) : l.label}
+                  <motion.span variants={{ hover: { x: 2, y: -2, color: "#111" } }}>↗</motion.span>
+                </motion.a>
+              );
+            })}
           </motion.nav>
         )}
       </AnimatePresence>
