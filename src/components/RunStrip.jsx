@@ -133,9 +133,9 @@ export default function RunStrip({ scroll, hidden }) {
         const me = pose(phase, runK);
         run.innerHTML = figure(me, 0, INK, BG); place(run, me, 0);
         const ghostA = pose(phase - 0.16, runK), ghostB = pose(phase - 0.08, runK);
-        // onion skins: 2nd figure at 50%, 3rd (furthest back) at 10%
-        g2.innerHTML = figure(ghostA, 3, INK, BG); place(g2, ghostA, -40);
-        g1.innerHTML = figure(ghostB, 3, INK, BG); place(g1, ghostB, -20);
+        // onion skins: 2nd = white figure with outline at 50%, 3rd (furthest back) = outline only at 10%
+        g2.innerHTML = figure(ghostA, 4, INK, BG); place(g2, ghostA, -40);
+        g1.innerHTML = figure(ghostB, 2, INK, BG); place(g1, ghostB, -20);
         const go = Math.min(1, runK * 1.6);
         g1.setAttribute("opacity", 0.5 * go); g2.setAttribute("opacity", 0.1 * go);
 
@@ -143,7 +143,7 @@ export default function RunStrip({ scroll, hidden }) {
         const head = (p, dx) => [d.rx + dx + p.hx * SCALE, 300 + (p.hy - 300) * SCALE - 38];
         const H = [head(ghostA, -40), head(ghostB, -20), head(me, 0)];
         arc.innerHTML = H.map(([x, y], i) =>
-          `<rect x="-6" y="-6" width="12" height="12" transform="translate(${x} ${y}) rotate(45)" fill="${Z.pink}" fill-opacity="${[0.1 * go, 0.5 * go, 1][i]}"/>`).join("");
+          `<rect x="-6" y="-6" width="12" height="12" transform="translate(${x} ${y}) rotate(45)" fill="${i === 2 ? Z.pink : INK}" fill-opacity="${[0.1 * go, 0.5 * go, 1][i]}"/>`).join("");
 
         // ripples from the feet
         const fx = d.rx + pose(0).legA.ex * SCALE;

@@ -69,6 +69,17 @@ export function figure(p, mode, ink, bg) {
     h += `<circle cx="${p.hx}" cy="${p.hy}" r="22" fill="${Z.pink}"/>`;
     if (mode === 0) { P(p.legA.d, bg, 21 + 2 * LINE); P(p.armA.d, bg, 18 + 2 * LINE); }
     P(p.legA.d, Z.pink, 21); P(p.armA.d, Z.pink, 18);
+  } else if (mode === 4) {
+    // outline only: a hollow silhouette (inside is see-through), cut out with a mask
+    const parts = [[p.armB.d, 18], [p.legB.d, 21], [p.torso, 34], [p.legA.d, 21], [p.armA.d, 18]];
+    const id = "ghost-outline";
+    let m = "";
+    parts.forEach(([d, w]) => { m += `<path d="${d}" stroke="#fff" stroke-width="${w + 4}" fill="none"/>`; });
+    m += `<circle cx="${p.hx}" cy="${p.hy}" r="24" fill="#fff"/>`;
+    parts.forEach(([d, w]) => { m += `<path d="${d}" stroke="#000" stroke-width="${w - 2}" fill="none"/>`; });
+    m += `<circle cx="${p.hx}" cy="${p.hy}" r="21" fill="#000"/>`;
+    h += `<mask id="${id}" maskUnits="userSpaceOnUse" x="-250" y="0" width="500" height="400">${m}</mask>`;
+    h += `<rect x="-250" y="0" width="500" height="400" fill="${ink}" mask="url(#${id})"/>`;
   } else {
     [p.armB.d, p.legB.d, p.torso, p.legA.d, p.armA.d].forEach((d, i) => {
       const w = i === 2 ? 34 : i % 2 ? 21 : 18;
