@@ -51,18 +51,24 @@ export function pose(ph, run = 1) {
   };
 }
 
-/* SVG markup for one figure. mode 0 = runner, 1 = soft onion skin, 2 = outlined onion skin.
-   ink = colour of the onion skins, bg = page colour (used to cut outlines). */
+/* SVG markup for one figure.
+   mode 0 = runner (with an even white outline), 3 = onion skin: the same figure without outline,
+   drawn inside a group whose opacity sets how see-through it is.
+   (1 / 2 = the old grey onion skins from the dark-background version.)
+   ink = colour of the grey onion skins, bg = page colour (used for outlines). */
+const LINE = 3; // white outline thickness on each side, same for head, body, arms and legs
 export function figure(p, mode, ink, bg) {
   let h = "";
   const P = (d, c, w, o) => { h += `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"${o ? ` stroke-opacity="${o}"` : ""}/>`; };
-  if (mode === 0) {
-    // white outline around the whole figure, so it reads over anything behind it
-    [[p.armB.d, 18], [p.legB.d, 21], [p.torso, 34], [p.legA.d, 21], [p.armA.d, 18]].forEach(([d, w]) => P(d, bg, w + 6));
-    h += `<circle cx="${p.hx}" cy="${p.hy}" r="25" fill="${bg}"/>`;
+  if (mode === 0 || mode === 3) {
+    if (mode === 0) {
+      [[p.armB.d, 18], [p.legB.d, 21], [p.torso, 34], [p.legA.d, 21], [p.armA.d, 18]].forEach(([d, w]) => P(d, bg, w + 2 * LINE));
+      h += `<circle cx="${p.hx}" cy="${p.hy}" r="${22 + LINE}" fill="${bg}"/>`;
+    }
     P(p.armB.d, Z.pinkDark, 18); P(p.legB.d, Z.pinkDark, 21); P(p.torso, Z.pink, 34);
     h += `<circle cx="${p.hx}" cy="${p.hy}" r="22" fill="${Z.pink}"/>`;
-    P(p.legA.d, bg, 29); P(p.legA.d, Z.pink, 21); P(p.armA.d, bg, 26); P(p.armA.d, Z.pink, 18);
+    if (mode === 0) { P(p.legA.d, bg, 21 + 2 * LINE); P(p.armA.d, bg, 18 + 2 * LINE); }
+    P(p.legA.d, Z.pink, 21); P(p.armA.d, Z.pink, 18);
   } else {
     [p.armB.d, p.legB.d, p.torso, p.legA.d, p.armA.d].forEach((d, i) => {
       const w = i === 2 ? 34 : i % 2 ? 21 : 18;
