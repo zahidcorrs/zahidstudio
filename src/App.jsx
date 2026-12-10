@@ -148,7 +148,7 @@ export default function App() {
                   onClick={l.email ? () => { setCopied(true); navigator.clipboard?.writeText(l.email).catch(() => {}); } : undefined}
                   initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.05 + i * 0.04 } }}
                   whileHover="hover">
-                  {l.email ? (copied ? "copied ✓ " + l.email : l.email) : l.label}
+                  {l.email && copied ? "email copied ✓" : l.label}
                   <motion.span variants={{ hover: { x: 2, y: -2, color: "#111" } }}>↗</motion.span>
                 </motion.a>
               );
