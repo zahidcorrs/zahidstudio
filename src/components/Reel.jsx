@@ -22,13 +22,14 @@ export function useReel(cfg) {
   const [duration, setDuration] = useState(cfg.duration || 90);
   const dur = useRef(duration); dur.current = duration;
   const [playing, setPlaying] = useState(!reduce && !vimeo);
-  const [chapter, setChapter] = useState(0);
+  // which chapter is on screen; -1 during the opening and closing cards
+  const chapterAt = v => (v >= (cfg.end ?? Infinity) ? -1 : chapters.reduce((c, ch, i) => (v >= ch.t ? i : c), -1));
+  const [chapter, setChapter] = useState(() => chapterAt(0));
   // Vimeo reports its time a few times a second; between reports we count on ourselves
   const clock = useRef({ sec: 0, at: 0, playing: false });
 
   useMotionValueEvent(t, "change", v => {
-    let c = 0;
-    chapters.forEach((ch, i) => { if (v >= ch.t) c = i; });
+    const c = chapterAt(v);
     setChapter(prev => (prev === c ? prev : c));
   });
 
@@ -86,7 +87,7 @@ export function useReel(cfg) {
     else if (vimeo) post(clock.current.playing ? "pause" : "play");
     else setPlaying(p => !p);
   };
-  return { chapters, video, vimeo, videoRef, iframeRef, post, t, duration, setDuration, dur, chapter, playing, setPlaying, toggle, seek, scrubbing };
+  return { chapters, end: cfg.end, video, vimeo, videoRef, iframeRef, post, t, duration, setDuration, dur, chapter, playing, setPlaying, toggle, seek, scrubbing };
 }
 
 /* What sits inside the big media box. */
@@ -117,8 +118,8 @@ export function ReelScreen({ reel }) {
             <motion.div key={chapter} className="reel-chapter"
               initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.5, ease: EASE }}>
-              <span>chapter {String(chapter + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")}</span>
-              <b>{chapters[chapter].label}</b>
+              <span>{chapter < 0 ? "zahid" : `chapter ${String(chapter + 1).padStart(2, "0")} / ${String(chapters.length).padStart(2, "0")}`}</span>
+              <b>{chapter < 0 ? "showreel" : chapters[chapter].label}</b>
             </motion.div>
           </AnimatePresence>
         </div>
@@ -129,6 +130,25 @@ export function ReelScreen({ reel }) {
         <motion.span className="reel-time">{time}</motion.span>
         {video && <button type="button" onClick={() => setMuted(m => !m)}>{muted ? "sound off" : "sound on"}</button>}
       </div>
+    </div>
+  );
+}
+
+/* The title of what's on screen right now, with its time range and a running clock. */
+export function ReelNow({ reel }) {
+  const { chapters, end, chapter, t, duration } = reel;
+  const reduce = useReducedMotion();
+  const clock = useTransform(t, v => fmt(v));
+  const c = chapters[chapter];
+  const until = chapters[chapter + 1]?.t ?? end ?? duration;
+  return (
+    <div className="reel-now">
+      <motion.div key={chapter} className="reel-now-title"
+        initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }}>
+        <span>{c ? `${String(chapter + 1).padStart(2, "0")} / ${String(chapters.length).padStart(2, "0")} · ${fmt(c.t)} – ${fmt(until)}` : "now playing"}</span>
+        <b>{c ? c.label : "showreel"}</b>
+      </motion.div>
+      <div className="reel-now-clock"><motion.span>{clock}</motion.span> / {fmt(duration)}</div>
     </div>
   );
 }

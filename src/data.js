@@ -34,7 +34,8 @@ export const PROJECTS = [
      Now playing from Vimeo:  vimeo: "724457057"  (the number at the end of your Vimeo link).
      New reel later? Upload it to Vimeo and swap the number — that's all.
      (Or use a file instead: video: "assets/showreel/showreel.mp4" — a file wins over Vimeo.)
-     chapters: t = start time in seconds. Change labels/times to match your cut.
+     chapters: t = start time in seconds, taken from the title cards in the reel itself.
+     end = when the closing card starts. With a new reel, update these times too.
      duration is a fallback; the real length is read from Vimeo / the file. */
   { title: "Showreel", client: "Animation · motion graphics · edit", year: "2026", role: "Showreel",
     motif: "title", word: "SHOWREEL", kicker: "showreel 2026", play: true, colors: ["#0b0b0b", "#f3f3f3", "#ff5b2e"],
@@ -43,12 +44,14 @@ export const PROJECTS = [
       video: "",
       duration: 183,
       chapters: [
-        { t: 0, label: "character animation" },
-        { t: 37, label: "motion graphics" },
-        { t: 73, label: "kinetic type" },
-        { t: 110, label: "video editing" },
-        { t: 146, label: "interaction" },
+        { t: 5.2, label: "animation" },
+        { t: 66.7, label: "visual effects" },
+        { t: 87.4, label: "art direction" },
+        { t: 108.4, label: "motion graphics" },
+        { t: 126.6, label: "3d visualization" },
+        { t: 156.8, label: "video editing" },
       ],
+      end: 175.1,
     },
     // EDIT: the text under the reel (same layout as the other project pages)
     brief: "A selection of my work across animation, VFX, art direction, motion graphics, 3D visualization and editing.",

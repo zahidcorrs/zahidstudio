@@ -3,7 +3,7 @@ import { animate, AnimatePresence, motion } from "framer-motion";
 import { ABOUT_PHOTOS, PROJECTS } from "../data.js";
 import ComingSoon, { hasMedia } from "./ComingSoon.jsx";
 import Media, { Placeholder } from "./Media.jsx";
-import { ReelScreen, ReelTimeline, useReel } from "./Reel.jsx";
+import { ReelNow, ReelScreen, ReelTimeline, useReel } from "./Reel.jsx";
 
 const EASE = [0.2, 0.8, 0.2, 1];
 
@@ -110,6 +110,7 @@ function ReelBlock({ p, from }) {
   return (
     <>
       <ProjectMedia p={p} from={from}><ReelScreen reel={reel} /></ProjectMedia>
+      <ReelNow reel={reel} />
       <ReelTimeline reel={reel} />
     </>
   );
