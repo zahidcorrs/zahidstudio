@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { animate, AnimatePresence, motion } from "framer-motion";
 import { ABOUT_PHOTOS, PROJECTS } from "../data.js";
+import ComingSoon, { hasMedia } from "./ComingSoon.jsx";
 import Media, { Placeholder } from "./Media.jsx";
 import { ReelScreen, ReelTimeline, useReel } from "./Reel.jsx";
 
@@ -190,7 +191,8 @@ export function Project({ open, onGo }) {
           <motion.div className="p-meta" variants={rise}>
             {[p.client, p.year, p.role].filter(Boolean).map(m => <span key={m}>{m}</span>)}
           </motion.div>
-          {p.reel ? <ReelBlock p={p} from={from} /> : <ProjectMedia p={p} from={from} />}
+          {!hasMedia(p) ? <ProjectMedia p={p} from={from}><ComingSoon /></ProjectMedia>
+            : p.reel ? <ReelBlock p={p} from={from} /> : <ProjectMedia p={p} from={from} />}
           {p.caseStudy ? <CaseStudy p={p} scroller={scroller} /> : p.reel && !p.brief ? null : (
             <motion.div className="card" variants={rise}>
               <h3>the project</h3>
