@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Z, figure, pose } from "../theme.js";
 import { LAYERS, SAILS, layout } from "../city.js";
 
 /* The zahidstudio run cycle across the bottom of the screen, tied to scrolling.
    Scroll down → runs forward, scroll up → turns and runs back, stop → stands.
+   On a phone: swipe up / down does the same, swipe left / right runs that way on the spot.
    The sun peeks over the houses on load, then rises slowly as the character runs.
    Art and rig ported from sites.google.com/view/zahidstudio.            */
 
@@ -12,6 +13,8 @@ const INK = Z.night, BG = "#ffffff";
 const SCALE = 0.62;          // runner size in the scene (same as the original)
 const CYCLE = 0.64;          // seconds per run cycle
 const SUN_CYCLE = 120;       // seconds of running for the sun to rise fully and set again
+const TOUCH_SMOOTH = 0.09;   // seconds; evens out the finger's uneven steps (higher = softer)
+const TOUCH_HOLD = 0.25;     // seconds; how gently the run fades when the finger slows down
 
 /* Amsterdam city in three depth layers (far → near), outline only. Edit them in src/city.js. */
 const CITY = LAYERS.map(l => ({ ...l, ...layout(l) }));
@@ -53,14 +56,15 @@ function measure() {
   return { W, H, u, vw, mobile, m: (mobile ? 18 : 140) / u, rx: vw * (mobile ? 0.3 : 0.275), sx: vw * 0.62 };
 }
 
-export default function RunStrip({ scroll, hidden }) {
+function RunStrip({ scroll, side, touch, hidden }) {
   const ref = useRef(null);
   const reduce = useReducedMotion();
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const [d, setD] = useState(measure);
   useEffect(() => {
-    const onResize = () => setD(measure());
+    // the phone's address bar only changes the height: nothing to redo then
+    const onResize = () => setD(prev => (prev.W === window.innerWidth ? prev : measure()));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -76,13 +80,14 @@ export default function RunStrip({ scroll, hidden }) {
     const g1 = $("g1"), g2 = $("g2"), arc = $("arc"), run = $("run"), fr = $("fr"), ph = $("ph");
     const keys = [...svg.querySelectorAll("[data-key]")];
     const t0 = performance.now();
-    let last = scroll.get(), s = 0, runK = 0, dir = 1, cityX = 0, raf = 0, dirty = true;
+    let last = scroll.get(), lastSide = side.get(), prevNow = t0, vel = 0, pace = 0, s = 0, runK = 0, dir = 1, cityX = 0, raf = 0, dirty = true;
     const held = []; // arrow keys currently pressed: +1 = right, -1 = left
     const KEYS = { ArrowRight: 1, ArrowLeft: -1 };
     const onDown = e => {
       const k = KEYS[e.key];
       if (!k || hiddenRef.current || e.target.closest?.("input, textarea, [role=slider]")) return;
       e.preventDefault();
+      touch.current = false;
       if (!held.includes(k)) held.push(k);
     };
     const onUp = e => { const i = held.indexOf(KEYS[e.key]); if (i >= 0) held.splice(i, 1); };
@@ -101,13 +106,34 @@ export default function RunStrip({ scroll, hidden }) {
       // ← / → run the character on its own, without moving the grid
       // same top speed as ↑ / ↓ scrolling
       if (held.length && !hiddenRef.current) dy = held[held.length - 1] * 14;
-      const speed = Math.min(Math.abs(dy), 14);
-      if (speed > 0.25) dir = dy > 0 ? 1 : -1;
-      const target = reduce ? 0 : Math.min(1, speed / 4);
-      const nk = runK + (target - runK) * (target > runK ? 0.2 : 0.06);
+      const curSide = side.get(), dx = curSide - lastSide; lastSide = curSide;
+      const dt = Math.min(Math.max((now - prevNow) / 1000, 0.001), 0.1); prevNow = now;
+      let speed, target, ds, nk;
+      if (touch.current) {
+        // Finger: positions arrive in uneven steps, so follow the averaged speed, measured in
+        // real time (same pace on 60 and 120 Hz screens, and when the phone drops frames).
+        const f = dt * 60; // how many 1/60 s steps this frame took
+        vel += ((dy + dx) / f - vel) * (1 - Math.exp(-dt / TOUCH_SMOOTH));
+        const v = Math.abs(vel);
+        // quick to pick up speed, slower to let go, so a short dip doesn't interrupt the run
+        pace += (v - pace) * (1 - Math.exp(-dt / (v > pace ? 0.05 : TOUCH_HOLD)));
+        speed = pace;
+        if (v > 0.6) dir = vel > 0 ? 1 : -1; // small wobbles don't turn the character
+        const go = reduce || speed < 0.2 ? 0 : 1;
+        target = go * Math.min(1, speed / 2);
+        nk = runK + (target - runK) * (1 - Math.pow(target > runK ? 0.8 : 0.92, f));
+        // slow swipes still get a lively step instead of slow motion
+        ds = go * 0.035 * Math.min(1, Math.pow(speed / 9, 0.6)) * f;
+      } else {
+        vel = pace = 0;
+        speed = Math.min(Math.abs(dy), 14);
+        if (speed > 0.25) dir = dy > 0 ? 1 : -1;
+        target = reduce ? 0 : Math.min(1, speed / 4);
+        nk = runK + (target - runK) * (target > runK ? 0.2 : 0.06);
+        ds = reduce ? 0 : Math.min(speed / 260, 0.035);
+      }
       if (Math.abs(nk - runK) > 0.0004) dirty = true;
       runK = nk;
-      const ds = reduce ? 0 : Math.min(speed / 260, 0.035);
       if (ds) { s += ds; cityX += dir * 100 * ds; dirty = true; }
 
       // sun: peeks over the houses when the page opens, then keeps rising slowly
@@ -176,7 +202,7 @@ export default function RunStrip({ scroll, hidden }) {
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [scroll, reduce, d, tlLen]);
+  }, [scroll, side, touch, reduce, d, tlLen]);
 
   return (
     <svg ref={ref} className={`runstrip${hidden ? " off" : ""}`} style={{ height: d.H }}
@@ -239,3 +265,5 @@ export default function RunStrip({ scroll, hidden }) {
     </svg>
   );
 }
+
+export default memo(RunStrip);

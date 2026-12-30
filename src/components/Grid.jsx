@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "framer-motion";
 import { PROJECTS } from "../data.js";
 import Media, { Badge } from "./Media.jsx";
 
 const EASE = [0.2, 0.8, 0.2, 1];
 const SMOOTH = [0.16, 1, 0.3, 1];
+/* Finger flick: carries on at exactly the speed the finger had, then slows down evenly. */
+const FLING = 0.4; // seconds; higher = glides further
+const flingEase = t => (1 - Math.exp(-5.5 * t)) / (1 - Math.exp(-5.5));
+const fling = (mv, velocity) => {
+  const to = mv.get() + velocity * FLING;
+  animate(mv, to, { duration: 5.5 * FLING, ease: flingEase });
+  return to;
+};
 const mod = (n, m) => ((n % m) + m) % m;
 
 /* Fixed columns that fill the screen width; the grid only scrolls up and down.
@@ -32,7 +40,7 @@ function drum(yc, d) {
   return { y: sign * (d.flat + d.radius * Math.sin(t)), z: d.radius * (1 - Math.cos(t)), rot: sign * t };
 }
 
-function Tile({ c, r, d, y, intro, onOpen, panned }) {
+const Tile = memo(function Tile({ c, r, d, y, intro, onOpen, panned }) {
   const idx = mod(c + r * d.cols, PROJECTS.length);
   const p = PROJECTS[idx];
   const reduce = useReducedMotion();
@@ -67,15 +75,16 @@ function Tile({ c, r, d, y, intro, onOpen, panned }) {
       </motion.div>
     </motion.div>
   );
-}
+});
 
-export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
+export default function Grid({ onOpen, centerTick, onMove, disabled, scroll, side, touch }) {
   const [d, setD] = useState(measure);
   const y = useMotionValue(startY(d));
   const target = useRef(y.get()); // where wheel / keys are gliding to
   const [range, setRange] = useState(null);
   const [dragging, setDragging] = useState(false);
   const panned = useRef(false);
+  const sideways = useRef(false); // this swipe goes left / right
   const introUntil = useRef(performance.now() + 1500);
   const introDelays = useRef(new Map());
   const stageRef = useRef(null);
@@ -98,6 +107,7 @@ export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
   useEffect(() => {
     const onResize = () => setD(prev => {
       const n = measure();
+      if (n.ch === prev.ch) return n; // only the height changed (phone address bar): keep gliding
       y.stop();
       y.set((y.get() / prev.ch) * n.ch);
       target.current = y.get();
@@ -122,13 +132,14 @@ export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
     const el = stageRef.current;
     const onWheel = e => {
       e.preventDefault();
+      touch.current = false;
       const k = e.deltaMode === 1 ? 32 : 1;
       glideTo(target.current - e.deltaY * k);
       onMove();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [glideTo, onMove]);
+  }, [glideTo, onMove, touch]);
 
   // arrow / page keys
   useEffect(() => {
@@ -137,12 +148,13 @@ export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
       const rows = { ArrowUp: 1, ArrowDown: -1, PageUp: 3, PageDown: -3 }[e.key];
       if (!rows) return;
       e.preventDefault();
+      touch.current = false;
       glideTo(target.current + rows * d.ch, 0.6);
       onMove();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [d, disabled, glideTo, onMove]);
+  }, [d, disabled, glideTo, onMove, touch]);
 
   const tiles = [];
   if (range) {
@@ -169,11 +181,25 @@ export default function Grid({ onOpen, centerTick, onMove, disabled, scroll }) {
       className={`stage${dragging ? " dragging" : ""}`}
       aria-label="Projects — scroll, drag or use arrow keys to explore"
       aria-hidden={disabled || undefined}
-      onPointerDownCapture={() => { panned.current = false; y.stop(); target.current = y.get(); }}
-      onPanStart={() => { panned.current = true; setDragging(true); onMove(); }}
-      onPan={(_, info) => { y.set(y.get() + info.delta.y); target.current = y.get(); }}
+      onPointerDownCapture={e => {
+        touch.current = e.pointerType === "touch";
+        // a finger that lands on a moving grid stops it; it shouldn't also open a project
+        panned.current = touch.current && y.isAnimating() && Math.abs(target.current - y.get()) > 12;
+        sideways.current = false;
+        y.stop(); side.stop(); target.current = y.get();
+      }}
+      onPanStart={(_, info) => {
+        panned.current = true; setDragging(true); onMove();
+        sideways.current = touch.current && Math.abs(info.offset.x) > Math.abs(info.offset.y) * 1.2;
+      }}
+      onPan={(_, info) => {
+        if (sideways.current) { side.set(side.get() + info.delta.x); return; }
+        y.set(y.get() + info.delta.y); target.current = y.get();
+      }}
       onPanEnd={(_, info) => {
         setDragging(false);
+        if (sideways.current) { fling(side, info.velocity.x); return; }
+        if (touch.current) { target.current = fling(y, info.velocity.y); return; }
         // momentum fling: glide in the direction of the release velocity
         glideTo(y.get() + info.velocity.y * 0.3, 0.9);
       }}

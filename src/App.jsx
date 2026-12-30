@@ -34,6 +34,8 @@ export default function App() {
   const [centerTick, setCenterTick] = useState(0);
   const busy = useRef(false);
   const scroll = useMotionValue(0); // grid scroll position, drives the run cycle
+  const side = useMotionValue(0);   // sideways swipes on a phone: run without moving the grid
+  const touch = useRef(false);      // true while the last input was a finger
   const reelIdx = PROJECTS.findIndex(p => p.reel);
   const clock = useClock();
   const overlayOpen = about || !!project;
@@ -78,9 +80,9 @@ export default function App() {
 
   return (
     <>
-      {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} scroll={scroll} />}
+      {phase === "done" && <Grid onOpen={openProject} centerTick={centerTick} onMove={hideHint} disabled={overlayOpen} scroll={scroll} side={side} touch={touch} />}
       <div className="edge t" /><div className="edge b" />
-      {phase === "done" && <RunStrip scroll={scroll} hidden={overlayOpen} />}
+      {phase === "done" && <RunStrip scroll={scroll} side={side} touch={touch} hidden={overlayOpen} />}
 
       <AnimatePresence>
         {hint && phase === "done" && !overlayOpen && (
