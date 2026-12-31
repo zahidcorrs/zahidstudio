@@ -1,13 +1,16 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Z, figure, pose } from "../theme.js";
+import { Z, drawFigure, pose } from "../theme.js";
 import { LAYERS, SAILS, layout } from "../city.js";
 
 /* The zahidstudio run cycle across the bottom of the screen, tied to scrolling.
    Scroll down → runs forward, scroll up → turns and runs back, stop → stands.
    On a phone: swipe up / down does the same, swipe left / right runs that way on the spot.
    The sun peeks over the houses on load, then rises slowly as the character runs.
-   Art and rig ported from sites.google.com/view/zahidstudio.            */
+   Art and rig ported from sites.google.com/view/zahidstudio.
+
+   Everything is painted on one canvas, so each frame appears complete: phones can't show
+   a half-updated character while swiping. */
 
 const INK = Z.night, BG = "#ffffff";
 const SCALE = 0.62;          // runner size in the scene (same as the original)
@@ -19,41 +22,31 @@ const TOUCH_HOLD = 0.25;     // seconds; how gently the run fades when the finge
 /* Amsterdam city in three depth layers (far → near), outline only. Edit them in src/city.js. */
 const CITY = LAYERS.map(l => ({ ...l, ...layout(l) }));
 
-function CityLayer({ layer, index, vw }) {
-  const { k, opacity, items, period } = layer;
-  const copies = Math.ceil(vw / (period * 0.85 * k)) + 2;
-  return (
-    <g transform={`translate(0 300) scale(${0.85 * k} ${k}) translate(0 -300)`} strokeOpacity={opacity}>
-      <g data-k={`city${index}`}>
-        {Array.from({ length: copies }, (_, c) => (
-          <g key={c} transform={`translate(${c * period} 0)`}>
-            {items.map((it, i) => (
-              <g key={i} transform={`translate(${it.x - it.s.x0} 0)`}>
-                <path d={it.s.d} vectorEffect="non-scaling-stroke" />
-                {it.s.sails && (
-                  <g transform={`translate(${it.s.sails[0]} ${it.s.sails[1]})`}>
-                    <g>
-                      <path d={SAILS} vectorEffect="non-scaling-stroke" />
-                      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur={`${9 + index * 3}s`} repeatCount="indefinite" />
-                    </g>
-                  </g>
-                )}
-              </g>
-            ))}
-          </g>
-        ))}
-      </g>
-    </g>
-  );
+/* One repeat of a city layer, painted once and then only moved sideways. */
+const PAD = 6; // px around it, so lines on the edge aren't cut off
+function cityTile(l, px, dpr) {
+  const sx = 0.85 * l.k * px, sy = l.k * px, period = l.period * sx;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(period) + 2 * PAD; c.height = Math.ceil(301 * px) + PAD;
+  const g = c.getContext("2d");
+  g.lineCap = g.lineJoin = "round"; g.lineWidth = 1.4 * dpr; g.strokeStyle = INK; g.globalAlpha = l.opacity;
+  const sails = [];
+  l.items.forEach(({ x, s }) => {
+    const ox = x - s.x0, p = new Path2D();
+    p.addPath(new Path2D(s.d), new DOMMatrix([sx, 0, 0, sy, PAD + ox * sx, 300 * px - 300 * sy]));
+    g.stroke(p);
+    if (s.sails) sails.push([(ox + s.sails[0]) * sx, 300 * px + (s.sails[1] - 300) * sy]);
+  });
+  return { c, period, sx, sy, sails };
 }
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 
 function measure() {
-  const W = window.innerWidth, mobile = W < 640;
+  const W = window.innerWidth, mobile = W < 640, dpr = Math.min(window.devicePixelRatio || 1, 3);
   const H = mobile ? 140 : 170;       // px height of the strip
   const u = H / 420;                  // px per scene unit
   const vw = W / u;                   // scene width in units
-  return { W, H, u, vw, mobile, m: (mobile ? 18 : 140) / u, rx: vw * (mobile ? 0.3 : 0.275), sx: vw * 0.62 };
+  return { W, H, dpr, u, vw, mobile, m: (mobile ? 18 : 140) / u, rx: vw * (mobile ? 0.3 : 0.275), sx: vw * 0.62 };
 }
 
 function RunStrip({ scroll, side, touch, hidden }) {
@@ -61,10 +54,11 @@ function RunStrip({ scroll, side, touch, hidden }) {
   const reduce = useReducedMotion();
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
+  const kept = useRef({ s: 0, cityX: 0, dir: 1 }); // survives turning the phone, so the sun doesn't start over
   const [d, setD] = useState(measure);
   useEffect(() => {
     // the phone's address bar only changes the height: nothing to redo then
-    const onResize = () => setD(prev => (prev.W === window.innerWidth ? prev : measure()));
+    const onResize = () => setD(prev => { const n = measure(); return prev.W === n.W && prev.dpr === n.dpr ? prev : n; });
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -73,14 +67,27 @@ function RunStrip({ scroll, side, touch, hidden }) {
   const ticks = Math.floor(tlLen / 20);
 
   useEffect(() => {
-    const svg = ref.current;
-    const $ = k => svg.querySelector(`[data-k="${k}"]`);
-    const cities = CITY.map((_, i) => $(`city${i}`));
-    const sun = $("sun"), st = $("st"), actor = $("actor"), rip = $("rip").children;
-    const g1 = $("g1"), g2 = $("g2"), arc = $("arc"), run = $("run"), fr = $("fr"), ph = $("ph");
-    const keys = [...svg.querySelectorAll("[data-key]")];
+    const canvas = ref.current, ctx = canvas.getContext("2d");
+    const px = d.u * d.dpr; // canvas pixels per scene unit
+    canvas.width = Math.round(d.W * d.dpr); canvas.height = Math.round(d.H * d.dpr);
+    const tiles = CITY.map(l => cityTile(l, px, d.dpr));
+    const sails = new Path2D(SAILS);
+    const fade = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    [[0, 0], [0.28, 1], [0.72, 1], [1, 0]].forEach(([o, a]) => fade.addColorStop(o, `rgba(0,0,0,${a})`));
+    // small spare canvas for the see-through ghosts (300 x 330 scene units, feet in the middle)
+    const spare = document.createElement("canvas"), sg = spare.getContext("2d");
+    spare.width = Math.ceil(300 * px); spare.height = Math.ceil(330 * px);
+    const playhead = new Path2D("M70 360h20v8l-6 6v36h-8v-36l-6-6z");
+    const scene = (x = 0, y = 0, sx = 1, sy = sx) => ctx.setTransform(px * sx, 0, 0, px * sy, px * x, px * y);
+    const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+    const diamond = (x, y, size, color, alpha) => {
+      const h = size / Math.SQRT2; // half the diagonal
+      ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath();
+      ctx.moveTo(x, y - h); ctx.lineTo(x + h, y); ctx.lineTo(x, y + h); ctx.lineTo(x - h, y); ctx.fill();
+    };
     const t0 = performance.now();
-    let last = scroll.get(), lastSide = side.get(), prevNow = t0, vel = 0, pace = 0, s = 0, runK = 0, dir = 1, cityX = 0, raf = 0, dirty = true;
+    let last = scroll.get(), lastSide = side.get(), prevNow = t0, vel = 0, pace = 0, runK = 0, raf = 0, hiddenAt = 0;
+    let { s, cityX, dir } = kept.current;
     const held = []; // arrow keys currently pressed: +1 = right, -1 = left
     const KEYS = { ArrowRight: 1, ArrowLeft: -1 };
     const onDown = e => {
@@ -95,6 +102,115 @@ function RunStrip({ scroll, side, touch, hidden }) {
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
     window.addEventListener("blur", onBlur);
+
+    const paint = (clock, rt, rise) => {
+      const phase = (s / CYCLE) % 1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1; ctx.lineCap = ctx.lineJoin = "round";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // city, far → near, with turning windmill sails; both ends fade out
+      CITY.forEach((l, i) => {
+        const tile = tiles[i], P = l.period, x = (cityX * l.speed) / l.k;
+        for (let at = -(((x % P) + P) % P) * tile.sx; at < canvas.width; at += tile.period) {
+          ctx.globalAlpha = 1;
+          ctx.drawImage(tile.c, at - PAD, 0);
+          ctx.globalAlpha = l.opacity; ctx.strokeStyle = INK; ctx.lineWidth = 1.4 * d.dpr;
+          const a = (2 * Math.PI * clock) / (9 + i * 3), cos = Math.cos(a), sin = Math.sin(a);
+          tile.sails.forEach(([sx, sy]) => {
+            const p = new Path2D();
+            p.addPath(sails, new DOMMatrix([cos * tile.sx, sin * tile.sy, -sin * tile.sx, cos * tile.sy, at + sx, sy]));
+            ctx.stroke(p);
+          });
+        }
+      });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = fade; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // sun, painted behind the city and cut off at the horizon
+      ctx.globalCompositeOperation = "destination-over";
+      scene();
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, d.vw, 299); ctx.clip();
+      const sunY = 430 - 262 * rise - 200;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(d.sx, sunY + 200, 120, 0, 2 * Math.PI); ctx.clip();
+      ctx.beginPath(); ctx.rect(d.sx - 130, sunY + 206, 260, 130); ctx.clip();
+      ctx.fillStyle = BG;
+      for (let i = 0; i < 6; i++) ctx.fillRect(d.sx - 130, sunY + 182 + i * 28 + (reduce ? 0 : (rt * 24) % 28), 260, 10);
+      ctx.restore();
+      ctx.fillStyle = Z.sun; ctx.beginPath(); ctx.arc(d.sx, sunY + 200, 120, 0, 2 * Math.PI); ctx.fill();
+      ctx.restore();
+      ctx.globalCompositeOperation = "source-over";
+
+      // ground
+      ctx.globalAlpha = 0.3; ctx.strokeStyle = INK; ctx.lineWidth = 1.6 / d.u;
+      line(0, 300, d.vw, 300);
+
+      // ripples from the feet (X = scene position, mirrored when running left)
+      const X = dx => d.rx + dir * dx;
+      const fx = pose(0).legA.ex * SCALE;
+      ctx.strokeStyle = Z.pink; ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) {
+        const a = s - (Math.floor(s / 0.32) - i) * 0.32, q = Math.min(a / 0.96, 1), sc = 0.15 + easeOut(q) * 0.95;
+        ctx.globalAlpha = (1 - q) * 0.85 * runK;
+        ctx.beginPath(); ctx.ellipse(X(fx - 100 * a), 301, 72 * sc, 9 * sc, 0, 0, 2 * Math.PI); ctx.stroke();
+      }
+
+      // onion skins: 3rd (furthest back) = outline only at 10%, 2nd = white figure with outline at 50%
+      const go = Math.min(1, runK * 1.6);
+      const me = pose(phase, runK), ghostA = pose(phase - 0.16, runK), ghostB = pose(phase - 0.08, runK);
+      const ghost = (p, mode, dx, alpha) => {
+        if (alpha < 0.002) return;
+        sg.setTransform(1, 0, 0, 1, 0, 0);
+        sg.clearRect(0, 0, spare.width, spare.height);
+        sg.lineCap = sg.lineJoin = "round";
+        sg.setTransform(px * SCALE, 0, 0, px * SCALE, 150 * px, 300 * px - 300 * px * SCALE);
+        drawFigure(sg, p, mode, INK, BG);
+        ctx.setTransform(dir, 0, 0, 1, X(dx) * px, 0);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(spare, -150 * px, 0);
+      };
+      ghost(ghostA, 4, -40, 0.1 * go);
+      ghost(ghostB, 2, -20, 0.5 * go);
+
+      // keyframe diamonds floating a little above each head
+      scene();
+      [[ghostA, -40, INK, 0.1 * go], [ghostB, -20, INK, 0.5 * go], [me, 0, Z.pink, 1]].forEach(([p, dx, color, alpha]) =>
+        diamond(X(dx + p.hx * SCALE), 300 + (p.hy - 300) * SCALE - 38, 12, color, alpha));
+
+      // the runner
+      ctx.lineCap = ctx.lineJoin = "round";
+      scene(d.rx, 300 - 300 * SCALE, dir * SCALE, SCALE);
+      drawFigure(ctx, me, 0, INK, BG);
+      scene();
+
+      // blinking ✕✕✕
+      ctx.strokeStyle = Z.pink; ctx.lineWidth = 6;
+      [0, 1, 2].forEach(i => {
+        const b = clock - i * 0.4;
+        ctx.globalAlpha = ((b / 1.2) % 1) < 0.3 ? 1 : 0.25;
+        const x = d.m + i * 35;
+        line(x, 12, x + 20, 32); line(x + 20, 12, x, 32);
+      });
+
+      // frame counter + timeline: playhead loops every 4 s of running, diamonds pop as it passes
+      ctx.globalAlpha = 0.55; ctx.fillStyle = INK;
+      ctx.font = `bold ${11.5 / d.u}px Arial, sans-serif`;
+      ctx.fillText(`FRAME ${String(Math.floor(s * 25) % 1000).padStart(3, "0")} · 25 fps`, d.m, 352);
+      ctx.globalAlpha = 0.3; ctx.strokeStyle = INK; ctx.lineWidth = 1.6 / d.u;
+      line(d.m, 390, d.m + tlLen, 390);
+      ctx.lineWidth = 1.2 / d.u;
+      for (let i = 0; i <= ticks; i++) line(d.m + i * 20, i % 5 ? 374 : 366, d.m + i * 20, 380);
+      const loopT = s % 4;
+      [0, 0.25, 0.5, 0.75, 1].forEach(f => {
+        const hit = (loopT - f * 4 + 4) % 4 < 0.24;
+        diamond(d.m + f * tlLen, 390, hit ? 30 : 20, hit ? Z.pink : INK, hit ? 1 : 0.55);
+      });
+      scene(d.m - 80 + (loopT / 4) * tlLen);
+      ctx.globalAlpha = 1; ctx.fillStyle = Z.pink; ctx.fill(playhead);
+    };
 
     const loop = now => {
       const rt = (now - t0) / 1000;
@@ -132,67 +248,18 @@ function RunStrip({ scroll, side, touch, hidden }) {
         nk = runK + (target - runK) * (target > runK ? 0.2 : 0.06);
         ds = reduce ? 0 : Math.min(speed / 260, 0.035);
       }
-      if (Math.abs(nk - runK) > 0.0004) dirty = true;
       runK = nk;
-      if (ds) { s += ds; cityX += dir * 100 * ds; dirty = true; }
+      if (ds) { s += ds; cityX += dir * 100 * ds; kept.current = { s, cityX, dir }; }
 
       // sun: peeks over the houses when the page opens, then keeps rising slowly
       // while the character runs; at the top it slowly sets again, like a day.
       const dawn = easeOut(Math.min(1, Math.max(0, (rt - 0.4) / 3)));
       const day = (1 - Math.cos((2 * Math.PI * s) / SUN_CYCLE)) / 2;
       const rise = reduce ? 1 : 0.22 * dawn + 0.78 * day;
-      sun.setAttribute("transform", `translate(${d.sx} ${430 - 262 * rise - 200})`);
-      st.setAttribute("transform", `translate(0 ${reduce ? 0 : (rt * 24) % 28})`);
 
-      if (dirty) {
-        dirty = false;
-        const phase = (s / CYCLE) % 1;
-        CITY.forEach((l, i) => {
-          const x = (cityX * l.speed) / l.k, P = l.period;
-          cities[i].setAttribute("transform", `translate(${-(((x % P) + P) % P)} 0)`);
-        });
-        actor.setAttribute("transform", `translate(${d.rx} 0) scale(${dir} 1) translate(${-d.rx} 0)`);
-
-        const place = (g, p, dx) => {
-          g.setAttribute("transform", `translate(${d.rx + dx} 300) scale(${SCALE}) translate(0 -300)`);
-        };
-        const me = pose(phase, runK);
-        run.innerHTML = figure(me, 0, INK, BG); place(run, me, 0);
-        const ghostA = pose(phase - 0.16, runK), ghostB = pose(phase - 0.08, runK);
-        // onion skins: 2nd = white figure with outline at 50%, 3rd (furthest back) = outline only at 10%
-        g2.innerHTML = figure(ghostA, 4, INK, BG); place(g2, ghostA, -40);
-        g1.innerHTML = figure(ghostB, 2, INK, BG); place(g1, ghostB, -20);
-        const go = Math.min(1, runK * 1.6);
-        g1.setAttribute("opacity", 0.5 * go); g2.setAttribute("opacity", 0.1 * go);
-
-        // keyframe diamonds floating a little above each head
-        const head = (p, dx) => [d.rx + dx + p.hx * SCALE, 300 + (p.hy - 300) * SCALE - 38];
-        const H = [head(ghostA, -40), head(ghostB, -20), head(me, 0)];
-        arc.innerHTML = H.map(([x, y], i) =>
-          `<rect x="-6" y="-6" width="12" height="12" transform="translate(${x} ${y}) rotate(45)" fill="${i === 2 ? Z.pink : INK}" fill-opacity="${[0.1 * go, 0.5 * go, 1][i]}"/>`).join("");
-
-        // ripples from the feet
-        const fx = d.rx + pose(0).legA.ex * SCALE;
-        for (let i = 0; i < 3; i++) {
-          const tc = (Math.floor(s / 0.32) - i) * 0.32, a = s - tc, q = Math.min(a / 0.96, 1), es = 1 - Math.pow(1 - q, 3);
-          const sc = 0.15 + es * 0.95;
-          rip[i].setAttribute("transform", `translate(${fx - 100 * a} 301) scale(${sc})`);
-          rip[i].setAttribute("stroke-opacity", (1 - q) * 0.85 * runK);
-          rip[i].setAttribute("stroke-width", 4 / sc);
-        }
-
-        // timeline: playhead loops every 4 s of running, diamonds pop as it passes
-        const loopT = ((s % 4) + 4) % 4;
-        ph.setAttribute("transform", `translate(${d.m - 80 + (loopT / 4) * tlLen} 0)`);
-        keys.forEach(k => {
-          const f = +k.dataset.key, since = (loopT - f * 4 + 4) % 4;
-          const hit = since < 0.24;
-          k.setAttribute("fill", hit ? Z.pink : INK);
-          k.setAttribute("fill-opacity", hit ? 1 : 0.55);
-          k.setAttribute("transform", `scale(${hit ? 1.5 : 1}) rotate(45)`);
-        });
-        fr.textContent = `FRAME ${String(Math.floor(s * 25) % 1000).padStart(3, "0")} · 25 fps`;
-      }
+      // nothing to paint once a project page covers the strip and it has faded out
+      hiddenAt = hiddenRef.current ? hiddenAt || now : 0;
+      if (!hiddenAt || now - hiddenAt < 600) paint(now / 1000, rt, rise);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -202,68 +269,9 @@ function RunStrip({ scroll, side, touch, hidden }) {
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [scroll, side, touch, reduce, d, tlLen]);
+  }, [scroll, side, touch, reduce, d, tlLen, ticks]);
 
-  return (
-    <svg ref={ref} className={`runstrip${hidden ? " off" : ""}`} style={{ height: d.H }}
-      viewBox={`0 0 ${d.vw} 420`} preserveAspectRatio="xMidYMid meet"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <defs>
-        <clipPath id="rs-sc"><circle cx="0" cy="200" r="120" /></clipPath>
-        <clipPath id="rs-hz"><rect x="0" y="0" width={d.vw} height="299" /></clipPath>
-        <clipPath id="rs-sr"><rect x="-130" y="206" width="260" height="130" /></clipPath>
-        <linearGradient id="rs-fg" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset=".28" stopColor="#fff" stopOpacity="1" />
-          <stop offset=".72" stopColor="#fff" stopOpacity="1" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <mask id="rs-fade" maskUnits="userSpaceOnUse" x="0" y="0" width={d.vw} height="420">
-          <rect x="0" y="0" width={d.vw} height="420" fill="url(#rs-fg)" />
-        </mask>
-      </defs>
-      <g clipPath="url(#rs-hz)">
-        <g data-k="sun">
-          <circle cx="0" cy="200" r="120" fill={Z.sun} />
-          <g clipPath="url(#rs-sc)"><g clipPath="url(#rs-sr)">
-            <g data-k="st" fill={BG}>
-              {Array.from({ length: 6 }, (_, i) => <rect key={i} x="-130" y={182 + i * 28} width="260" height="10" />)}
-            </g>
-          </g></g>
-        </g>
-      </g>
-      <g mask="url(#rs-fade)" fill="none" stroke={INK} strokeWidth="1.4">
-        {CITY.map((l, i) => <CityLayer key={i} layer={l} index={i} vw={d.vw} />)}
-      </g>
-      <line x1="0" y1="300" x2={d.vw} y2="300" stroke={INK} strokeOpacity=".3" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-
-      <g data-k="actor">
-        <g data-k="rip" fill="none" stroke={Z.pink}><ellipse rx="72" ry="9" /><ellipse rx="72" ry="9" /><ellipse rx="72" ry="9" /></g>
-        <g data-k="g2" /><g data-k="g1" /><g data-k="arc" /><g data-k="run" />
-      </g>
-
-      <g fill="none" stroke={Z.pink} strokeWidth="6" transform={`translate(${d.m - 90} -48)`}>
-        <path className="zx" d="M90 60l20 20m0-20l-20 20" />
-        <path className="zx" d="M125 60l20 20m0-20l-20 20" style={{ animationDelay: ".4s" }} />
-        <path className="zx" d="M160 60l20 20m0-20l-20 20" style={{ animationDelay: ".8s" }} />
-      </g>
-      <text data-k="fr" x={d.m} y="352" fill={INK} fillOpacity=".55" fontFamily="Arial, sans-serif" fontWeight="bold"
-        fontSize={11.5 / d.u}>FRAME 000 · 25 fps</text>
-      <g>
-        <line x1={d.m} y1="390" x2={d.m + tlLen} y2="390" stroke={INK} strokeOpacity=".3" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-        {Array.from({ length: ticks + 1 }, (_, i) => (
-          <line key={i} x1={d.m + i * 20} x2={d.m + i * 20} y1={i % 5 ? 374 : 366} y2="380"
-            stroke={INK} strokeOpacity=".3" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-        ))}
-        {[0, 0.25, 0.5, 0.75, 1].map(f => (
-          <g key={f} transform={`translate(${d.m + f * tlLen} 390)`}>
-            <rect data-key={f} x="-10" y="-10" width="20" height="20" fill={INK} fillOpacity=".55" transform="rotate(45)" />
-          </g>
-        ))}
-      </g>
-      <path data-k="ph" d="M70 360h20v8l-6 6v36h-8v-36l-6-6z" fill={Z.pink} />
-    </svg>
-  );
+  return <canvas ref={ref} className={`runstrip${hidden ? " off" : ""}`} style={{ height: d.H }} aria-hidden="true" />;
 }
 
 export default memo(RunStrip);

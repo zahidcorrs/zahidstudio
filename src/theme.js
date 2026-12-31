@@ -92,3 +92,33 @@ export function figure(p, mode, ink, bg) {
   }
   return h;
 }
+
+/* The same figures drawn on a canvas (used by the run strip on the website).
+   mode 0 = runner, 2 = white ghost, 4 = hollow outline; keep the sizes in step with figure() above.
+   Ghosts must be drawn on an empty canvas, because mode 4 rubs out its own inside. */
+export function drawFigure(ctx, p, mode, ink, bg) {
+  const path = {};
+  const line = (d, c, w, o = 1) => { ctx.globalAlpha = o; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(path[d] || (path[d] = new Path2D(d))); };
+  const head = (r, c, o = 1) => { ctx.globalAlpha = o; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.hx, p.hy, r, 0, 2 * Math.PI); ctx.fill(); };
+  const parts = [[p.armB.d, 18], [p.legB.d, 21], [p.torso, 34], [p.legA.d, 21], [p.armA.d, 18]];
+  if (mode === 0) {
+    parts.forEach(([d, w]) => line(d, bg, w + 2 * LINE));
+    head(22 + LINE, bg);
+    line(p.armB.d, Z.pinkDark, 18); line(p.legB.d, Z.pinkDark, 21); line(p.torso, Z.pink, 34);
+    head(22, Z.pink);
+    line(p.legA.d, bg, 21 + 2 * LINE); line(p.armA.d, bg, 18 + 2 * LINE);
+    line(p.legA.d, Z.pink, 21); line(p.armA.d, Z.pink, 18);
+  } else if (mode === 4) {
+    parts.forEach(([d, w]) => line(d, ink, w + 4));
+    head(24, ink);
+    ctx.globalCompositeOperation = "destination-out";
+    parts.forEach(([d, w]) => line(d, "#000", w - 2));
+    head(21, "#000");
+    ctx.globalCompositeOperation = "source-over";
+  } else {
+    parts.forEach(([d, w]) => { line(d, ink, w + 3, 0.3); line(d, bg, w - 3); });
+    head(21, bg);
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
